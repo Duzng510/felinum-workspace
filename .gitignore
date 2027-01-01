@@ -1,0 +1,9 @@
+/target/
+node_modules/
+desktop/dist/
+fuzz/crashes/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
