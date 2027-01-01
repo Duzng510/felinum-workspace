@@ -160,7 +160,9 @@ reason in this section's exceptions list below.
 - Office trio stays in `tool-runtime` per spec §8.
 - Minimum profile floors without a gate row yet: CLI `--help` snapshot, desktop component/e2e tests, crate
   public API docs (open 2027-01-01).
-- T006 prototype input: to be placed in the repo by the owner at the start of T006.
+- T006 prototype input: placed at `docs/prototype/felinum_v7_6.html` (owner supplied it 2027-01-02,
+  ahead of the row). Measured on that file: 29 custom properties over 57 declaration lines, and no
+  `--color-` token exists yet — law #12's pin starts when T006 introduces the first one.
 
 ## Exceptions
 
