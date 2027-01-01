@@ -845,7 +845,7 @@ mod tests {
     fn the_environment_allowlist_carries_names_not_values() {
         for entry in [
             "OPENAI_API_KEY=sk-abc",
-            "PATH=/home/dev/bin",
+            "PATH=/usr/local/bin",
             "$XDG_CONFIG_HOME",
             "LANG fr_FR",
             "",
