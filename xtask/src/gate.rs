@@ -1,6 +1,7 @@
 //! The verdict contract: which checks run, how each reports, and the literal `GATE:` lines.
 
 use crate::laws;
+use crate::secrets;
 use crate::snapshot::{self, Snapshot};
 use std::path::Path;
 use std::process::{Command, ExitCode, Output};
@@ -104,32 +105,52 @@ pub fn run_checks(snap: &Snapshot) -> Vec<Check> {
         ),
         test_check(snap),
     ];
-    // Each law runs twice on purpose: once over the real repo, once over snapshots whose only
-    // difference is a planted error, so a law that can never fail cannot report PASS.
+    // Each check runs twice on purpose: once over the real repo, once over snapshots whose only
+    // difference is a planted error, so a check that can never fail cannot report PASS.
     for law in laws::LAWS {
-        let name = law_check_name(law);
-        let effective = laws::effective_status(law, snap);
-        if effective == "OK" {
-            let findings = (law.check)(snap);
-            if findings.is_empty() {
-                checks.push(Check::pass(&name, "0 findings"));
-            } else {
-                checks.push(Check::fail(&name, findings.join("; ")));
-            }
-        } else {
-            checks.push(Check::skip(&name, &effective));
-        }
-        let proof = format!("{name}-red-proof");
-        if law.owner_row == "T002" {
-            checks.push(red_proof_check(&proof, law));
-        } else {
-            checks.push(Check::skip(
-                &proof,
-                "red proof runs with the gate slice that owns the law",
-            ));
-        }
+        push_pair(
+            &mut checks,
+            &law_check_name(law),
+            law.owner_row,
+            snap,
+            law.check,
+            law.reds,
+        );
+    }
+    for scan in secrets::SCANS {
+        push_pair(
+            &mut checks,
+            scan.name,
+            scan.owner_row,
+            snap,
+            scan.check,
+            scan.reds,
+        );
     }
     checks
+}
+
+fn push_pair(
+    checks: &mut Vec<Check>,
+    name: &str,
+    owner_row: &str,
+    snap: &Snapshot,
+    run: laws::Check,
+    reds: &'static [laws::RedCase],
+) {
+    let effective = laws::row_status(owner_row, snap);
+    if effective == "OK" {
+        let findings = run(snap);
+        if findings.is_empty() {
+            checks.push(Check::pass(name, "0 findings"));
+        } else {
+            checks.push(Check::fail(name, findings.join("; ")));
+        }
+    } else {
+        checks.push(Check::skip(name, &effective));
+    }
+    let proof = format!("{name}-red-proof");
+    checks.push(red_proof_check(&proof, run, reds));
 }
 
 pub fn run_and_report() -> ExitCode {
@@ -170,9 +191,11 @@ fn snapshot_check(snap: &Snapshot) -> Check {
     Check::pass(
         name,
         format!(
-            "{} files, {} Rust sources, {} dependencies",
+            "{} files, {} Rust sources, {} tracked, {} not scannable as text, {} dependencies",
             snap.repo_files.len(),
             snap.sources.len(),
+            snap.tracked.len(),
+            snap.unscanned.len(),
             snap.dependencies.len()
         ),
     )
@@ -307,25 +330,26 @@ fn tally_of(output: &str) -> Option<Tally> {
 
 /// A check that can never fail is not a check: the clean probe must pass, and every planted
 /// error must produce a finding.
-fn red_proof_check(name: &str, law: &laws::Law) -> Check {
+/// A check that can never fail is not a check: the clean probe must pass and every planted error
+/// must produce a finding.
+fn red_proof_check(name: &str, run: laws::Check, reds: &'static [laws::RedCase]) -> Check {
     let mut problems: Vec<String> = Vec::new();
-    let baseline = Snapshot::probe();
-    let clean = (law.check)(&baseline);
+    let clean = run(&Snapshot::probe());
     if !clean.is_empty() {
         problems.push(format!(
             "clean snapshot does not pass: {}",
             clean.join("; ")
         ));
     }
-    for case in law.reds {
+    for case in reds {
         let mut planted = Snapshot::probe();
         (case.plant)(&mut planted);
-        if (law.check)(&planted).is_empty() {
+        if run(&planted).is_empty() {
             problems.push(format!("planted {} produced no finding", case.name));
         }
     }
     if problems.is_empty() {
-        Check::pass(name, format!("{} red case(s) caught", law.reds.len()))
+        Check::pass(name, format!("{} red case(s) caught", reds.len()))
     } else {
         Check::fail(name, problems.join("; "))
     }
@@ -393,6 +417,30 @@ mod tests {
             ..Snapshot::default()
         };
         assert!(matches!(snapshot_check(&gathered).state, State::Pass));
+    }
+
+    #[test]
+    fn files_that_are_not_text_show_up_in_the_snapshot_line() {
+        let gathered = Snapshot {
+            has_commit: true,
+            repo_files: vec![
+                "xtask/src/main.rs".to_string(),
+                "assets/logo.png".to_string(),
+            ],
+            sources: vec![SourceFile {
+                path: "xtask/src/main.rs".to_string(),
+                content: "fn main() {}\n".to_string(),
+            }],
+            unscanned: vec!["assets/logo.png".to_string()],
+            ..Snapshot::default()
+        };
+        let check = snapshot_check(&gathered);
+        assert!(matches!(check.state, State::Pass));
+        assert!(
+            check.detail.contains("1 not scannable as text"),
+            "binary files are hidden: {}",
+            check.detail
+        );
     }
 
     #[test]

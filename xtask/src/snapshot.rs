@@ -31,6 +31,8 @@ pub struct Snapshot {
     pub registry_text: Option<String>,
     pub repo_files: Vec<String>,
     pub sources: Vec<SourceFile>,
+    pub tracked: Vec<SourceFile>,
+    pub unscanned: Vec<String>,
     pub dependencies: Vec<Dependency>,
     pub gather_errors: Vec<String>,
 }
@@ -47,6 +49,11 @@ impl Snapshot {
             ),
             repo_files: vec!["xtask/src/main.rs".to_string()],
             sources: Vec::new(),
+            tracked: vec![SourceFile {
+                path: "README.md".to_string(),
+                content: "# felinum-workspace\n\nA sidecar and its desktop.\n".to_string(),
+            }],
+            unscanned: Vec::new(),
             dependencies: Vec::new(),
             gather_errors: Vec::new(),
         }
@@ -93,7 +100,55 @@ pub fn collect(root: &Path) -> Snapshot {
     deps.sort_by(|a, b| (&a.name, &a.version).cmp(&(&b.name, &b.version)));
     snap.dependencies = deps;
 
+    let mut tracked = Vec::new();
+    collect_tracked(
+        root,
+        &mut tracked,
+        &mut snap.unscanned,
+        &mut snap.gather_errors,
+    );
+    tracked.sort_by(|a, b| a.path.cmp(&b.path));
+    snap.tracked = tracked;
+
     snap
+}
+
+fn collect_tracked(
+    root: &Path,
+    out: &mut Vec<SourceFile>,
+    unscanned: &mut Vec<String>,
+    errors: &mut Vec<String>,
+) {
+    let workdir = root.display().to_string();
+    let output = match Command::new("git")
+        .args(["-C", &workdir, "ls-files", "-z"])
+        .output()
+    {
+        Ok(output) => output,
+        Err(why) => {
+            errors.push(format!("git ls-files could not run ({why})"));
+            return;
+        }
+    };
+    if !output.status.success() {
+        errors.push("git ls-files reported a failure".to_string());
+        return;
+    }
+    for entry in String::from_utf8_lossy(&output.stdout).split('\0') {
+        if entry.is_empty() {
+            continue;
+        }
+        match fs::read_to_string(root.join(entry)) {
+            Ok(content) => out.push(SourceFile {
+                path: entry.to_string(),
+                content,
+            }),
+            Err(why) if why.kind() == std::io::ErrorKind::InvalidData => {
+                unscanned.push(entry.to_string());
+            }
+            Err(why) => errors.push(format!("{entry}: tracked file unreadable ({why})")),
+        }
+    }
 }
 
 fn git_has_commit(root: &Path) -> bool {
