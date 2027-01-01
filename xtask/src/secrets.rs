@@ -169,7 +169,7 @@ fn assignment_secret(line: &str) -> bool {
 fn machine_path_findings(path: &str, content: &str) -> Vec<String> {
     let mut findings = Vec::new();
     if dotenv_tracked(path) {
-        findings.push(format!("tracked dotenv file: {path}"));
+        findings.push("tracked dotenv file".to_string());
     }
     let mut escapes = 0;
     for (number, line) in content.lines().enumerate() {
@@ -188,7 +188,7 @@ fn machine_path_findings(path: &str, content: &str) -> Vec<String> {
     }
     if escapes > directory_depth(path) {
         findings.push(format!(
-            "relative path escapes the repo root: {path} reaches {escapes} level(s) above itself"
+            "relative path escapes the repo root: reaches {escapes} level(s) above its own directory"
         ));
     }
     findings
@@ -217,7 +217,8 @@ fn named_path_present(line: &str, prefix: &str) -> bool {
     false
 }
 
-/// How many `../` steps a line walks, counted on the longest run.
+/// How many `../` steps a line walks, counted on the longest run that resolves to a target name.
+/// A run ending in punctuation (`../..` in backticks) quotes the rule instead of naming a path.
 fn escape_depth(line: &str) -> Option<usize> {
     let mut best = 0;
     let mut cursor = 0;
@@ -228,7 +229,13 @@ fn escape_depth(line: &str) -> Option<usize> {
             depth += 1;
             start += ESCAPE.len();
         }
-        best = best.max(depth);
+        let names_a_target = line[start..]
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_alphanumeric() || ch == '_');
+        if names_a_target {
+            best = best.max(depth);
+        }
         cursor = start.max(cursor + 1);
     }
     if best > 0 { Some(best) } else { None }
@@ -253,7 +260,7 @@ pub fn machine_paths(snap: &Snapshot) -> Vec<String> {
     let mut findings = Vec::new();
     for file in &snap.tracked {
         for finding in machine_path_findings(&file.path, &file.content) {
-            findings.push(finding);
+            findings.push(format!("{} {finding}", file.path));
         }
     }
     findings
@@ -405,6 +412,39 @@ mod tests {
             findings[0].starts_with("docs/leaks.md line 1:"),
             "finding does not name the file: {findings:?}"
         );
+        let home = format!("scratch in {}owner/dev/app\n", HOME_PATHS[0]);
+        let findings = machine_paths(&tracked("notes.md", &home));
+        assert_eq!(findings.len(), 1);
+        assert!(
+            findings[0].starts_with("notes.md line 1:"),
+            "finding does not name the file: {findings:?}"
+        );
+    }
+
+    #[test]
+    fn a_quoted_escape_quotes_the_rule_rather_than_naming_a_path() {
+        let quote = "no paths escaping the repo root (`../..`).\n";
+        assert!(machine_path_findings("AGENTS.md", quote).is_empty());
+        let real = format!("open {}{}out/token\n", ESCAPE, ESCAPE);
+        assert!(!machine_path_findings("AGENTS.md", &real).is_empty());
+    }
+
+    #[test]
+    fn law_prose_in_the_entry_files_passes_the_scan() {
+        let house = include_str!("../../docs/HOUSE_RULES.md");
+        let agents = include_str!("../../AGENTS.md");
+        for (path, text) in [("docs/HOUSE_RULES.md", house), ("AGENTS.md", agents)] {
+            assert!(
+                credential_findings(text).is_empty(),
+                "{path} would be reported for credentials: {:?}",
+                credential_findings(text)
+            );
+            assert!(
+                machine_path_findings(path, text).is_empty(),
+                "{path} would be reported for machine paths: {:?}",
+                machine_path_findings(path, text)
+            );
+        }
     }
 
     #[test]
