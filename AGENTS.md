@@ -109,9 +109,10 @@ not the PR diff — a leak that predates the branch still fails. It runs inside 
 so CI and local use one command (L03), and the `verify` job runs on every PR and every push to `main`.
 Checks: `secrets` (provider/forge token markers followed by a token-sized body, secret-word assignments,
 private-key blocks) and `machine-paths` (`/home/`, `/Users/`, `/mnt/c/`, `/tmp/`, `/var/tmp/`,
-`/private/tmp/`, `C:\`, a tracked `.env` or `.env.*` other than `.env.example`, and a `../` run deeper than
-the file's own directory depth). Law prose that quotes a prefix with an ellipsis (`/home/...`) names no
-account and stays clean; the scanner's own fixtures are assembled so the scan passes on itself.
+`/private/tmp/`, `C:\`, a tracked `.env` or `.env.*` other than `.env.example`, and a `../` run that
+resolves to a target name and goes deeper than the file's own directory depth). Law prose that quotes a
+prefix with an ellipsis (`/home/...`) or the escape pattern itself (`` `../..` ``) names no account and no
+target, so it stays clean; the scanner's own fixtures are assembled so the scan passes on itself.
 
 ## Dependency yes log
 
