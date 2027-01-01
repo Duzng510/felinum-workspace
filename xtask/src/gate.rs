@@ -339,15 +339,16 @@ fn stdout_tail(output: &Output) -> String {
     } else {
         &text
     };
-    truncate(
-        source
-            .lines()
-            .rev()
-            .find(|line| !line.trim().is_empty())
-            .unwrap_or("")
-            .trim(),
-        80,
-    )
+    let line = source
+        .lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .unwrap_or("")
+        .trim();
+    if line.is_empty() {
+        return "clean".to_string();
+    }
+    truncate(line, 80)
 }
 
 fn stderr_tail(stderr: &str) -> String {
