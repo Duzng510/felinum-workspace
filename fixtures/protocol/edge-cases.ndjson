@@ -1,0 +1,11 @@
+{"v":1,"type":"log","turn_id":null,"level":"warn","message":"retry in 2s"}
+{"v":1,"type":"text_delta","turn_id":"t-2","text":"qu\"ote"}
+{"v":1,"type":"text_delta","turn_id":"t-2","text":"path\\to\\file"}
+{"v":1,"type":"text_delta","turn_id":"t-2","text":"café à ơ"}
+{"v":1,"type":"text_delta","turn_id":"t-2","text":"tab\there"}
+{"v":1,"type":"text_delta","turn_id":"t-2","text":""}
+{"v":1,"type":"tool_call","turn_id":"t-2","call_id":"c-8","tool":"noop","args":{}}
+{"v":1,"type":"tool_result","turn_id":"t-2","call_id":"c-8","tool":"noop","status":"interrupted","summary":"user stopped"}
+{"v":1,"type":"log","turn_id":"t-2","level":"error","message":"stream failed"}
+{"v":1,"type":"turn_finished","turn_id":"t-2","outcome":"cancelled"}
+{"v":1,"type":"stream_closed","outcome":"failed"}

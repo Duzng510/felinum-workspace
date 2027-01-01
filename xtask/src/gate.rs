@@ -2,7 +2,7 @@
 
 use crate::laws;
 use crate::secrets;
-use crate::snapshot::{self, Snapshot};
+use crate::snapshot::{self, Snapshot, SourceFile};
 use std::path::Path;
 use std::process::{Command, ExitCode, Output};
 
@@ -104,6 +104,12 @@ pub fn run_checks(snap: &Snapshot) -> Vec<Check> {
             "clippy reported warnings or errors",
         ),
         test_check(snap),
+        protocol_leaf_check(snap),
+        red_proof_check(
+            "protocol-leaf-red-proof",
+            protocol_leaf_findings,
+            PROTOCOL_LEAF_REDS,
+        ),
     ];
     // Each check runs twice on purpose: once over the real repo, once over snapshots whose only
     // difference is a planted error, so a check that can never fail cannot report PASS.
@@ -328,6 +334,106 @@ fn tally_of(output: &str) -> Option<Tally> {
     if saw_summary { Some(total) } else { None }
 }
 
+/// The layout table in `docs/SPEC.md` §2 keeps `protocol` a pure leaf, and `AGENTS.md` says it is
+/// checked per-crate so workspace feature unification cannot pull `rusqlite`, `rustls`, `rayon` or
+/// `notify` into its tree. Both halves run: the crate must build alone, and its own manifest must
+/// still declare only the serde pair.
+fn protocol_leaf_check(snap: &Snapshot) -> Check {
+    let name = "protocol-leaf";
+    let build = cargo_check(
+        name,
+        &["check", "-p", "protocol", "--locked"],
+        "protocol does not build on its own",
+    );
+    if !matches!(build.state, State::Pass) {
+        return build;
+    }
+    let findings = protocol_leaf_findings(snap);
+    if findings.is_empty() {
+        return Check::pass(name, "builds alone; serde and serde_json are its only deps");
+    }
+    Check::fail(name, findings.join("; "))
+}
+
+fn protocol_leaf_findings(snap: &Snapshot) -> Vec<String> {
+    let Some(manifest) = snap
+        .tracked
+        .iter()
+        .find(|file| file.path == "protocol/Cargo.toml")
+    else {
+        // No manifest in this snapshot: the per-crate build above is what reports a missing crate.
+        return Vec::new();
+    };
+    declared_dependencies(&manifest.content)
+        .into_iter()
+        .filter(|name| !PROTOCOL_LEAF_DEPS.contains(&name.as_str()))
+        .map(|name| {
+            format!(
+                "protocol depends on `{name}`; the leaf crate speaks only {}",
+                PROTOCOL_LEAF_DEPS.join(" and ")
+            )
+        })
+        .collect()
+}
+
+const PROTOCOL_LEAF_DEPS: &[&str] = &["serde", "serde_json"];
+
+const PROTOCOL_LEAF_REDS: &[laws::RedCase] = &[
+    laws::RedCase {
+        name: "heavy dependency declared in the leaf manifest",
+        plant: plant_heavy_leaf_dep,
+    },
+    laws::RedCase {
+        name: "dependency hidden under a nested table",
+        plant: plant_dependency_table_outside_the_manifest,
+    },
+];
+
+/// Keys under any table that declares what the crate needs at run time: `[dependencies]`,
+/// `[package.dependencies]` and the `[target.<cfg>.dependencies]` form. Dev and build tables are
+/// skipped — they never enter a dependent's tree.
+fn declared_dependencies(content: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut inside = false;
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with('[') {
+            inside = is_dependency_table(trimmed);
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        if let Some((key, _)) = trimmed.split_once('=') {
+            names.push(key.trim().to_string());
+        }
+    }
+    names
+}
+fn is_dependency_table(header: &str) -> bool {
+    let Some(inner) = header.strip_prefix('[').and_then(|h| h.strip_suffix(']')) else {
+        return false;
+    };
+    let inner = inner.trim();
+    inner == "dependencies" || inner.ends_with(".dependencies")
+}
+
+fn plant_heavy_leaf_dep(snap: &mut Snapshot) {
+    snap.tracked.push(SourceFile {
+        path: "protocol/Cargo.toml".to_string(),
+        content: "[dependencies]\nserde = \"1.0\"\nrusqlite = { version = \"0.37\", features = [\"bundled\"] }\n"
+            .to_string(),
+    });
+}
+
+fn plant_dependency_table_outside_the_manifest(snap: &mut Snapshot) {
+    snap.tracked.push(SourceFile {
+        path: "protocol/Cargo.toml".to_string(),
+        content: "[package]\nname = \"protocol\"\n\n[package.dependencies]\nrustls = \"0.23\"\n"
+            .to_string(),
+    });
+}
+
 /// A check that can never fail is not a check: the clean probe must pass, and every planted
 /// error must produce a finding.
 /// A check that can never fail is not a check: the clean probe must pass and every planted error
@@ -396,10 +502,77 @@ fn truncate(text: &str, width: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{State, Tally, law_check_name, snapshot_check, tally_of, verdict_line};
+    use super::{
+        State, Tally, declared_dependencies, law_check_name, protocol_leaf_findings,
+        snapshot_check, tally_of, verdict_line,
+    };
     use crate::laws::LAWS;
     use crate::snapshot::{Snapshot, SourceFile};
     use std::process::ExitCode;
+
+    fn manifest(content: &str) -> Snapshot {
+        let mut snap = Snapshot::probe();
+        snap.tracked.push(SourceFile {
+            path: "protocol/Cargo.toml".to_string(),
+            content: content.to_string(),
+        });
+        snap
+    }
+
+    #[test]
+    fn the_leaf_crate_passes_with_the_serde_pair_only() {
+        let snap = manifest(
+            "[package]\nname = \"protocol\"\n\n[dependencies]\nserde = { version = \"1.0\", features = [\"derive\"] }\nserde_json = \"1.0\"\n",
+        );
+        assert!(
+            protocol_leaf_findings(&snap).is_empty(),
+            "the declared leaf deps were reported: {:?}",
+            protocol_leaf_findings(&snap)
+        );
+    }
+
+    #[test]
+    fn a_heavy_dependency_in_the_leaf_manifest_is_named() {
+        let snap = manifest("[dependencies]\nserde = \"1.0\"\nrusqlite = \"0.37\"\n");
+        let findings = protocol_leaf_findings(&snap);
+        assert_eq!(findings.len(), 1, "expected one finding, got {findings:?}");
+        assert!(
+            findings[0].contains("rusqlite"),
+            "the offending crate is not named: {findings:?}"
+        );
+    }
+
+    #[test]
+    fn dependencies_declared_outside_the_plain_table_are_still_read() {
+        let snap = manifest(
+            "[package]\nname = \"protocol\"\n\n[package.dependencies]\nrustls = \"0.23\"\n",
+        );
+        assert!(
+            !protocol_leaf_findings(&snap).is_empty(),
+            "a dep hidden under [package.dependencies] slipped through"
+        );
+        assert_eq!(
+            declared_dependencies("[target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\n"),
+            vec!["libc".to_string()],
+            "the target table was not read as a dependency table"
+        );
+    }
+
+    #[test]
+    fn dev_and_build_tables_are_not_run_time_dependencies() {
+        assert!(
+            declared_dependencies(
+                "[dev-dependencies]\ncriterion = \"0.5\"\n[build-dependencies]\ncc = \"1\"\n"
+            )
+            .is_empty()
+        );
+        assert_eq!(
+            declared_dependencies(
+                "[dependencies]\nserde = \"1\"\n\n[dev-dependencies]\nkid = \"1\"\n"
+            ),
+            vec!["serde".to_string()]
+        );
+    }
 
     #[test]
     fn a_snapshot_that_read_nothing_cannot_pass() {

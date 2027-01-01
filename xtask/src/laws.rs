@@ -184,6 +184,17 @@ pub fn scanned_tree(path: &str) -> bool {
         .any(|tree| path.starts_with(&format!("{tree}/")))
 }
 
+/// A test target sits beside `src/`, so the harness runs tests the platform scan never looks at. The
+/// test count reads these too; the closed set above stays about source, not about what compiles.
+pub fn counted_tree(path: &str) -> bool {
+    SCAN_TREES.iter().any(|tree| {
+        let mut parts = tree.split('/');
+        parts.next().is_some_and(|crate_dir| {
+            parts.next().is_some() && path.starts_with(&format!("{crate_dir}/tests/"))
+        })
+    })
+}
+
 fn plant_unwrap(snap: &mut Snapshot) {
     snap.sources.push(crate::snapshot::SourceFile {
         path: "xtask/src/probe.rs".to_string(),

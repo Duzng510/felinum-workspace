@@ -1,0 +1,12 @@
+[package]
+name = "protocol"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+# Requested here rather than inherited from the workspace: an event that carries a `Value` must
+# serialize with the same key order whether `cargo test -p protocol` or the whole workspace builds it.
+serde_json = { version = "1.0", features = ["preserve_order"] }
