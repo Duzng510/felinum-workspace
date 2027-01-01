@@ -18,7 +18,7 @@ repo-specific rules in `AGENTS.md`.
 
 - Run `cargo run -p xtask -- verify` before pushing; CI runs the same command as the required `verify` job.
 - Behaviour changes need a failing test first (L04); docs-only and pure styling edits are exempt.
-- Never commit secrets, tokens, `/home/...` or other machine paths (L15, L17).
+- Never commit secrets, tokens, or machine paths (L15, L17).
 - New dependencies must already be approved in `AGENTS.md` (or get an explicit owner yes) and are logged in
   the PR body with name + licence (L18).
 
