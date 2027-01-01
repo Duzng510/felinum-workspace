@@ -148,6 +148,9 @@ fn golden_module(goldens: &[(&str, &str, &str)]) -> String {
         }
         text.push_str(");\n\n");
     }
+    // A blank line at end of file is what rustfmt removes, and the gate checks formatting, so the
+    // generator ends the module with a single newline.
+    text.truncate(text.trim_end_matches('\n').len() + 1);
     text
 }
 
@@ -170,6 +173,35 @@ fn accept_mode() -> bool {
     std::env::var("FELINUM_ACCEPT_GOLDENS").is_ok_and(|value| value == "1")
 }
 
+/// The whole generated module, from the same table accept mode writes with. `golden_rs_is_generator_output`
+/// holds the committed file to it, so a header line cannot claim an enforcement that was never built.
+fn generated_module(happy: &str, edge: &str) -> String {
+    golden_module(&[
+        (
+            "HAPPY_PATH",
+            "A whole session: a stream, one turn, text, a tool call and its result, and the two closes.",
+            happy,
+        ),
+        (
+            "EDGE_CASES",
+            "Absent `turn_id`, escapes, non-ascii text, a control character, empty strings and the enum spellings the happy path never reaches.",
+            edge,
+        ),
+    ])
+}
+
+#[test]
+fn golden_rs_is_generator_output() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/golden.rs");
+    let on_disk = fs::read_to_string(&path)
+        .unwrap_or_else(|why| panic!("{} readable: {why}", path.display()));
+    assert_eq!(
+        on_disk,
+        generated_module(&encode_stream(&happy_path()), &encode_stream(&edge_cases())),
+        "protocol/src/golden.rs was edited by hand: regenerate it with FELINUM_ACCEPT_GOLDENS=1"
+    );
+}
+
 #[test]
 fn golden_files_match_the_encoder_byte_for_byte() {
     if accept_mode() {
@@ -189,18 +221,7 @@ fn golden_files_match_the_encoder_byte_for_byte() {
         );
         fs::write(
             Path::new(env!("CARGO_MANIFEST_DIR")).join("src/golden.rs"),
-            golden_module(&[
-                (
-                    "HAPPY_PATH",
-                    "A whole session: a stream, one turn, text, a tool call and its result, and the two closes.",
-                    &happy,
-                ),
-                (
-                    "EDGE_CASES",
-                    "Absent `turn_id`, escapes, non-ascii text, a control character, empty strings and the enum spellings the happy path never reaches.",
-                    &edge,
-                ),
-            ]),
+            generated_module(&happy, &edge),
         )
         .expect("golden.rs writable");
         panic!("goldens accepted and rewritten; the diff is the wire decision");

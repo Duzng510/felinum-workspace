@@ -38,4 +38,3 @@ pub const EDGE_CASES: &str = concat!(
     "{\"v\":1,\"type\":\"turn_finished\",\"turn_id\":\"t-2\",\"outcome\":\"cancelled\"}\n",
     "{\"v\":1,\"type\":\"stream_closed\",\"outcome\":\"failed\"}\n",
 );
-
