@@ -1,0 +1,3115 @@
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>felinum — v7.6 · local</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+  /* ═══ 1. UNLAYERED ANTI-OVERLAP GUARDS (OUTSIDE @layer) ═══ */
+  [hidden] { display: none !important; }
+
+  /* Mode pane guards */
+  [data-app][data-mode="solo"]     [data-mode-pane]:not([data-mode-pane="solo"]),
+  [data-app][data-mode="team"]     [data-mode-pane]:not([data-mode-pane="team"]),
+  [data-app][data-mode="settings"] [data-mode-pane]:not([data-mode-pane="settings"]) {
+    display: none !important;
+  }
+
+  /* Team sub-tab guards */
+  [data-team-root][data-tab="chat"]  [data-tab-pane]:not([data-tab-pane="chat"]),
+  [data-team-root][data-tab="board"] [data-tab-pane]:not([data-tab-pane="board"]),
+  [data-team-root][data-tab="dag"]   [data-tab-pane]:not([data-tab-pane="dag"]) {
+    display: none !important;
+  }
+
+  /* Settings tab guards */
+  [data-settings-root][data-stab="mcp"]       [data-stab-pane]:not([data-stab-pane="mcp"]),
+  [data-settings-root][data-stab="providers"] [data-stab-pane]:not([data-stab-pane="providers"]),
+  [data-settings-root][data-stab="agents"]    [data-stab-pane]:not([data-stab-pane="agents"]),
+  [data-settings-root][data-stab="ui"]        [data-stab-pane]:not([data-stab-pane="ui"]) {
+    display: none !important;
+  }
+
+  /* Drawer tab guards */
+  [data-drawer-root][data-dtab="diff"]  [data-dtab-pane]:not([data-dtab-pane="diff"]),
+  [data-drawer-root][data-dtab="files"] [data-dtab-pane]:not([data-dtab-pane="files"]),
+  [data-drawer-root][data-dtab="lease"] [data-dtab-pane]:not([data-dtab-pane="lease"]),
+  [data-drawer-root][data-dtab="wire"]  [data-dtab-pane]:not([data-dtab-pane="wire"]),
+  [data-drawer-root][data-dtab="laws"]  [data-dtab-pane]:not([data-dtab-pane="laws"]) {
+    display: none !important;
+  }
+
+  /* ═══ 2. DESIGN TOKENS (Dark default + Crisp Neutral Light) ═══ */
+  :root {
+    color-scheme: dark;
+    --bg: #0a0c10;
+    --surface: #0f1218;
+    --surface2: #141821;
+    --surface3: #1b2130;
+    --line: #232a38;
+    --line2: #313b4e;
+    --ink: #f2f5fa;
+    --dim: #9aa4b5;
+    --faint: #6c778c;
+    --accent: #3b82f6;
+    --accent-soft: rgba(59, 130, 246, 0.14);
+    --native: #38bdf8;
+    --opencode: #a78bfa;
+    --codex: #3b82f6;
+    --kilo: #f59e0b;
+    --ok: #22c55e;
+    --danger: #ef4444;
+    --pending: #f59e0b;
+    --diff-add-bg: rgba(34, 197, 94, 0.13);
+    --diff-del-bg: rgba(239, 68, 68, 0.13);
+    --tk-com: #76839b;
+    --tk-str: #6ee7b7;
+    --tk-kw: #c4b5fd;
+    --tk-typ: #fcd34d;
+    --tk-num: #fdba74;
+    --tk-fn: #93c5fd;
+    --tk-attr: #67e8f9;
+    --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.56);
+    --drawer-w: 760px;
+  }
+
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: #eef0f4;
+    --surface: #ffffff;
+    --surface2: #f5f7fa;
+    --surface3: #e8ecf2;
+    --line: #d8dde6;
+    --line2: #bcc4d2;
+    --ink: #111827;
+    --dim: #4b5563;
+    --faint: #6b7280;
+    --accent: #2563eb;
+    --accent-soft: rgba(37, 99, 235, 0.10);
+    --native: #0284c7;
+    --opencode: #6d28d9;
+    --codex: #2563eb;
+    --kilo: #b45309;
+    --ok: #15803d;
+    --danger: #b91c1c;
+    --pending: #b45309;
+    --diff-add-bg: rgba(21, 128, 61, 0.09);
+    --diff-del-bg: rgba(185, 28, 28, 0.09);
+    --tk-com: #64748b;
+    --tk-str: #047857;
+    --tk-kw: #6d28d9;
+    --tk-typ: #92400e;
+    --tk-num: #c2410c;
+    --tk-fn: #1d4ed8;
+    --tk-attr: #0e7490;
+    --shadow-lg: 0 18px 42px rgba(17, 24, 39, 0.14);
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ic {
+    width: 16px; height: 16px; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 1.75;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .ic-s { width: 14px; height: 14px; }
+  .ic-xs { width: 12px; height: 12px; }
+
+  /* Subtle scrollbars */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line2); border-radius: 999px;
+    border: 2px solid transparent; background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* Root shell */
+  #appShell {
+    height: 100dvh;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ═══ 3. SAFE 2-LAYER ACCORDION ═══ */
+  .acc-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  .acc-grid.is-open { grid-template-rows: 1fr; }
+  .acc-inner { overflow: hidden; min-height: 0; }
+
+  /* ═══ 4. ENLARGED CHAT COLUMN & COMPOSER ═══ */
+  .chat-container {
+    width: 100%;
+    max-width: 840px;
+    margin: 0 auto;
+  }
+  .chat-body {
+    font-size: 14.5px;
+    line-height: 1.65;
+  }
+  .composer-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 840px;
+    margin: 0 auto;
+  }
+  .composer-shell {
+    width: 100%;
+    border-radius: 18px;
+    padding: 14px 16px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+  html[data-theme="light"] .composer-shell {
+    box-shadow: 0 4px 18px rgba(17, 24, 39, 0.06);
+  }
+  .composer-shell:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .composer-shell.is-dragover {
+    border-color: var(--accent);
+    border-style: dashed;
+    background: var(--accent-soft);
+  }
+  .composer-ta {
+    width: 100%;
+    min-height: 54px;
+    max-height: 190px;
+    resize: none;
+    background: transparent;
+    border: 0;
+    outline: none;
+    color: var(--ink);
+    font-size: 14.5px;
+    line-height: 1.55;
+    margin-bottom: 10px;
+    display: block;
+  }
+  .composer-ta::placeholder { color: var(--faint); }
+
+  /* Centered-to-bottom flex spacers */
+  .stage-flex {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+    overflow: hidden;
+  }
+  .spacer-top { flex: 0 1 0%; transition: flex-grow 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+  .spacer-bottom { flex: 0 1 0%; transition: flex-grow 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+  .is-centered .spacer-top { flex-grow: 1; }
+  .is-centered .spacer-bottom { flex-grow: 1.25; }
+
+  /* Pending approval card left bar */
+  .card-pending-bar {
+    border-left: 3px solid var(--pending) !important;
+  }
+
+  /* Syntax highlighting tokens */
+  .tk-com  { color: var(--tk-com); font-style: italic; }
+  .tk-str  { color: var(--tk-str); }
+  .tk-kw   { color: var(--tk-kw); font-weight: 600; }
+  .tk-typ  { color: var(--tk-typ); }
+  .tk-num  { color: var(--tk-num); }
+  .tk-fn   { color: var(--tk-fn); }
+  .tk-attr { color: var(--tk-attr); }
+
+  /* Code & Diff lines */
+  .cline {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    padding: 0 0.7rem;
+    font-size: 12.5px;
+    line-height: 1.65;
+    white-space: pre;
+    min-width: max-content;
+    position: relative;
+  }
+  .cline:hover { background: rgba(255, 255, 255, 0.03); }
+  html[data-theme="light"] .cline:hover { background: rgba(17, 24, 39, 0.03); }
+  .cline.add { background: var(--diff-add-bg); }
+  .cline.del { background: var(--diff-del-bg); }
+  .cline.mod { background: rgba(245, 158, 11, 0.13); box-shadow: inset 2px 0 0 var(--pending); }
+  .cline.pulse-hit { animation: linePulse 1.6s ease-out; }
+  @keyframes linePulse {
+    0% { background: rgba(59, 130, 246, 0.35); }
+    100% { background: transparent; }
+  }
+  .cln-btn {
+    width: 2.8rem;
+    text-align: right;
+    color: var(--faint);
+    user-select: none;
+    flex: none;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    font: inherit;
+    position: relative;
+    transition: color 0.12s ease;
+  }
+  .cln-btn:hover { color: var(--accent); }
+  .cln-btn::before {
+    content: "+";
+    opacity: 0;
+    margin-right: 3px;
+    color: var(--accent);
+    font-weight: 700;
+    transition: opacity 0.12s ease;
+  }
+  .cline:hover .cln-btn::before { opacity: 1; }
+  .csym { width: 0.9rem; text-align: center; user-select: none; flex: none; }
+  .cline.add .csym { color: var(--ok); }
+  .cline.del .csym { color: var(--danger); }
+
+  /* Side-by-side split diff */
+  .split-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-width: 660px;
+  }
+  .split-cell {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0 0.6rem;
+    font-size: 12px;
+    line-height: 1.65;
+    white-space: pre;
+    overflow: hidden;
+    border-right: 1px solid var(--line);
+  }
+  .split-cell:last-child { border-right: 0; }
+  .split-cell.add { background: var(--diff-add-bg); }
+  .split-cell.del { background: var(--diff-del-bg); }
+  .split-cell.empty { background: var(--surface3); opacity: 0.45; }
+
+  /* Switch toggle */
+  .sw {
+    position: relative; width: 34px; height: 20px; border-radius: 999px;
+    background: var(--line2); transition: background 0.18s ease;
+    border: 0; padding: 0; cursor: pointer; flex: none;
+  }
+  .sw::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px;
+    border-radius: 999px; background: #fff; transition: transform 0.18s ease;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  }
+  .sw.is-on { background: var(--ok); }
+  .sw.is-on::after { transform: translateX(14px); }
+
+  /* Resizable slide-over drawer */
+  #drawerBackdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(0, 0, 0, 0.36);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  #drawerBackdrop.is-open { opacity: 1; pointer-events: auto; }
+
+  #drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: 45;
+    width: min(var(--drawer-w), 94vw);
+    max-width: 94vw;
+    min-width: min(440px, 94vw);
+    background: var(--surface);
+    border-left: 1px solid var(--line);
+    box-shadow: var(--shadow-lg);
+    transform: translateX(102%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+  }
+  #drawer.is-open { transform: translateX(0); }
+  #drawer.is-resizing { transition: none !important; }
+
+  #drawerResizeHandle {
+    position: absolute; top: 0; left: -4px; bottom: 0; width: 8px;
+    cursor: col-resize; z-index: 5;
+  }
+  #drawerResizeHandle:hover::after,
+  #drawer.is-resizing #drawerResizeHandle::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px;
+    background: var(--accent);
+  }
+
+  /* Sidebar responsive (260px) */
+  #sidebar {
+    width: 260px; flex: none;
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  @media (max-width: 860px) {
+    #sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; z-index: 50;
+      transform: translateX(-102%);
+      transition: transform 0.2s ease;
+      box-shadow: var(--shadow-lg);
+    }
+    #sidebar.is-open { transform: translateX(0); }
+    #mobileMenuBtn { display: inline-grid !important; }
+  }
+  #mobileMenuBtn { display: none; }
+
+  /* Clickable file pill inside chat */
+  .file-link {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 6px; border-radius: 6px;
+    font-family: "JetBrains Mono", monospace; font-size: 12.5px;
+    background: var(--surface2); border: 1px solid var(--line);
+    color: var(--ink); cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  }
+  .file-link:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* File Explorer split inside Drawer */
+  #explorerSplit {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+  }
+  #explorerTreePane {
+    width: 248px;
+    flex: none;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--surface);
+  }
+  #explorerTreePane.is-collapsed { display: none; }
+
+  .tree-row-focused {
+    outline: 1.5px solid var(--accent);
+    outline-offset: -1.5px;
+  }
+
+  /* Shimmer text for active running turn */
+  .shimmer {
+    background: linear-gradient(90deg, var(--dim) 25%, var(--ink) 50%, var(--dim) 75%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmerMove 1.6s linear infinite;
+  }
+  @keyframes shimmerMove {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* Animations */
+  .reveal { animation: fadeUp 0.18s ease-out; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  .dash-flow { animation: dashMove 1.4s linear infinite; }
+  @keyframes dashMove { to { stroke-dashoffset: -16; } }
+
+  /* Floating Approval Pill (offset safely above composer) */
+  #floatingApprovalPill {
+    position: fixed;
+    right: 20px;
+    bottom: 118px;
+    z-index: 35;
+    max-width: min(460px, calc(100vw - 32px));
+    background: var(--surface);
+    border: 1px solid var(--line2);
+    border-left: 3px solid var(--pending);
+    box-shadow: var(--shadow-lg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reveal, .dash-flow, .shimmer, .cline.pulse-hit { animation: none !important; }
+    .acc-grid, #drawer, #drawerBackdrop, .spacer-top, .spacer-bottom { transition: none !important; }
+  }
+</style>
+</head>
+
+<body>
+<!-- SVG Icon Sprite -->
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M4 10 6 4l4 3h4l4-3 2 6v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><circle cx="9.5" cy="13" r=".95" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r=".95" fill="currentColor" stroke="none"/><path d="M12 15.8v1.2"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+  <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12H5M19 12h2.5M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M20 11.5A8 8 0 1 0 17.5 17"/><path d="M20 5.5v6h-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.8" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></symbol>
+  <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8a1.5 1.5 0 0 1 1.5 1.5V11H5l-2 6z"/><path d="m5 11-2 6.5A1 1 0 0 0 4 19h15.2a1.5 1.5 0 0 0 1.45-1.12L22 11z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.8 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.7 7.5-9.5V6z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 12.5A8 8 0 1 1 6.5 18"/><path d="M4 7v5.5h5.5"/></symbol>
+  <symbol id="i-diff" viewBox="0 0 24 24"><path d="M12 5v8M8 9h8M8 17h8"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></symbol>
+  <symbol id="i-dag" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="5" rx="1"/><rect x="15" y="4" width="6" height="5" rx="1"/><rect x="9" y="15" width="6" height="5" rx="1"/><path d="M9 6.5h6M12 9v6"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m21.4 11.1-8.5 8.5a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M6 8.5v7M18 8.5c0 4-6 3-12 7"/></symbol>
+  <symbol id="i-comment" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/></symbol>
+</svg>
+
+<input id="hiddenFilePicker" type="file" multiple accept="image/*,.txt,.md,.rs,.yml,.json,.toml" hidden />
+
+<div id="appShell" data-app data-mode="solo">
+
+  <!-- ═════════════════════ LEFT SIDEBAR (260px) ═════════════════════ -->
+  <aside id="sidebar">
+    <div class="h-12 flex-none px-3.5 flex items-center gap-2 border-b" style="border-color:var(--line)">
+      <svg class="ic" style="color:var(--native)"><use href="#i-logo"/></svg>
+      <span class="font-bold text-[15px] tracking-tight">felinum</span>
+      <span class="ml-auto mono text-[10.5px] px-1.5 py-[2px] rounded-md border" style="color:var(--faint);border-color:var(--line);background:var(--surface2)">v7.6 · local</span>
+    </div>
+
+    <div class="px-3 pt-3 pb-2 flex-none">
+      <div class="grid grid-cols-2 p-0.5 rounded-lg border" style="border-color:var(--line);background:var(--surface2)">
+        <button data-set-mode="solo" class="mode-seg h-7 rounded-md text-[12.5px] font-medium transition-all">Solo</button>
+        <button data-set-mode="team" class="mode-seg h-7 rounded-md text-[12.5px] font-medium transition-all">Team</button>
+      </div>
+    </div>
+
+    <div id="sidebarBody" class="min-h-0 flex-1 overflow-y-auto px-2.5 py-2 space-y-3"></div>
+
+    <div class="p-2.5 border-t flex-none" style="border-color:var(--line)">
+      <button id="openSettingsBtn" class="w-full h-9 px-2.5 rounded-lg flex items-center gap-2 text-[13px] font-medium transition-colors hover:bg-white/5" style="color:var(--dim)">
+        <svg class="ic ic-s"><use href="#i-gear"/></svg>
+        <span>Cài đặt</span>
+        <span class="ml-auto text-[11px] mono" style="color:var(--faint)">MCP · Model</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ═════════════════════ MAIN COLUMN ═════════════════════ -->
+  <div class="min-w-0 flex-1 flex flex-col overflow-hidden" style="min-height:0">
+
+    <!-- Top Header Bar -->
+    <header class="h-12 flex-none px-4 flex items-center gap-2.5 border-b" style="background:var(--surface);border-color:var(--line)">
+      <button id="mobileMenuBtn" class="h-8 w-8 rounded-lg border place-items-center" style="border-color:var(--line);color:var(--dim)" aria-label="Mở thanh bên">
+        <svg class="ic ic-s"><use href="#i-menu"/></svg>
+      </button>
+
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="hdrModeBadge" class="mono text-[11px] font-semibold px-2 py-0.5 rounded-md border flex-none" style="color:var(--native);border-color:var(--line);background:var(--surface2)">SOLO</span>
+        <h1 id="hdrTitle" class="text-[14px] font-semibold truncate">Phiên mới</h1>
+      </div>
+
+      <div class="ml-auto flex items-center gap-2">
+        <!-- Model Dropdown -->
+        <div class="relative">
+          <button id="modelBtn" class="h-8 px-2.5 rounded-lg border flex items-center gap-2 text-[12px] transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--dim)">
+            <span class="h-1.5 w-1.5 rounded-full flex-none" style="background:var(--ok)"></span>
+            <span id="modelBtnLabel" class="mono truncate max-w-[170px]">Qwen3-32b · llama.cpp</span>
+            <svg class="ic ic-xs"><use href="#i-chev-d"/></svg>
+          </button>
+          <div id="modelMenu" hidden class="absolute right-0 mt-1.5 w-72 rounded-xl border p-1.5 z-40" style="background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-lg)"></div>
+        </div>
+
+        <button id="rerunBtn" class="h-8 w-8 rounded-lg border grid place-items-center transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--dim)" title="Phát lại / đặt lại khung xem" aria-label="Phát lại">
+          <svg class="ic ic-s"><use href="#i-reset"/></svg>
+        </button>
+
+        <button id="openDrawerBtn" class="h-8 px-2.5 rounded-lg border flex items-center gap-1.5 text-[12.5px] font-medium transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--ink)" title="Mở Tệp & Diff (Ctrl+E)">
+          <svg class="ic ic-s"><use href="#i-panel"/></svg>
+          <span class="hidden sm:inline">Tệp & Diff</span>
+          <kbd class="mono text-[10px] hidden lg:inline px-1 rounded border" style="border-color:var(--line);color:var(--faint)">Ctrl+E</kbd>
+        </button>
+
+        <button id="paletteBtn" class="h-8 px-2.5 rounded-lg border flex items-center gap-1.5 text-[12px] transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--dim)" title="Bảng lệnh (Ctrl+K)">
+          <svg class="ic ic-s"><use href="#i-search"/></svg>
+          <kbd class="mono text-[10.5px] hidden md:inline" style="color:var(--faint)">Ctrl+K</kbd>
+        </button>
+
+        <button id="themeBtn" class="h-8 w-8 rounded-lg border grid place-items-center transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--dim)" title="Đổi giao diện tối/sáng" aria-label="Đổi giao diện">
+          <svg class="ic ic-s" id="themeIconSun"><use href="#i-sun"/></svg>
+          <svg class="ic ic-s" id="themeIconMoon" hidden><use href="#i-moon"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ══════════ MODE PANE: SOLO ══════════ -->
+    <section id="pane-solo" data-mode-pane="solo" class="stage-flex is-centered" style="background:var(--bg)">
+      <div class="spacer-top"></div>
+
+      <div id="soloScrollWrap" hidden class="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+        <div id="soloStream" class="chat-container chat-body space-y-5"></div>
+      </div>
+
+      <div id="soloEmptyHero" class="px-5 pb-5 text-center reveal">
+        <div class="chat-container">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full border mb-3 text-[12px]" style="border-color:var(--line);background:var(--surface);color:var(--dim)">
+            <span class="h-1.5 w-1.5 rounded-full" style="background:var(--native)"></span>
+            <span id="emptyWsLabel" class="mono">felinum</span>
+            <span>· workspace jail sẵn sàng</span>
+          </div>
+          <h2 class="text-[24px] font-semibold tracking-tight mb-1.5">Bạn muốn xử lý gì hôm nay?</h2>
+          <p class="text-[14px]" style="color:var(--dim)">Gõ <span class="mono px-1 rounded" style="background:var(--surface)">@</span> đính tệp, <span class="mono px-1 rounded" style="background:var(--surface)">/</span> mở lệnh nhanh, hoặc duyệt code tại <button type="button" data-open-explorer class="underline decoration-dotted" style="color:var(--accent)">Tệp & Diff</button>.</p>
+        </div>
+      </div>
+
+      <!-- Solo Composer Area -->
+      <div class="px-5 pb-4 pt-1 flex-none">
+        <div class="composer-wrap">
+          <!-- Slim Queue Bar (visible only when queued items exist) -->
+          <div id="soloQueueBar" hidden class="mb-2 space-y-1.5"></div>
+
+          <!-- Autocomplete Popup (@tệp / /lệnh) -->
+          <div id="soloAcMenu" hidden class="absolute bottom-full left-0 mb-2 w-full max-w-[480px] rounded-xl border p-1.5 z-40 max-h-[260px] overflow-y-auto" style="background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-lg)"></div>
+
+          <div id="soloComposerShell" class="composer-shell">
+            <!-- Attachment / Comment / Image Chips Strip -->
+            <div id="soloChipsStrip" hidden class="flex flex-wrap gap-1.5 mb-2.5"></div>
+
+            <textarea id="soloInput" class="composer-ta" rows="2" placeholder="Nhắn yêu cầu cho felinum… Gõ @ tệp, / lệnh, hoặc dán ảnh (Ctrl+V)"></textarea>
+
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="soloAttachBtn" class="h-8 w-8 rounded-lg border grid place-items-center transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--dim)" title="Đính kèm tệp hoặc ảnh">
+                <svg class="ic ic-s"><use href="#i-paperclip"/></svg>
+              </button>
+
+              <!-- Unified Permission Dropdown -->
+              <div class="relative">
+                <button id="soloPermBtn" class="h-8 px-2.5 rounded-lg border flex items-center gap-1.5 text-[12.5px] font-medium transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--ink)">
+                  <svg class="ic ic-xs" style="color:var(--pending)"><use href="#i-shield"/></svg>
+                  <span id="soloPermLabel">Hỏi trước</span>
+                  <svg class="ic ic-xs" style="color:var(--faint)"><use href="#i-chev-d"/></svg>
+                </button>
+                <div id="soloPermMenu" hidden class="absolute bottom-full left-0 mb-2 w-72 rounded-xl border p-1.5 z-40" style="background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-lg)"></div>
+              </div>
+
+              <div class="ml-auto flex items-center gap-2">
+                <!-- Dynamic Queue & Steer buttons (only while running + typing) -->
+                <div id="soloRunActions" hidden class="flex items-center gap-1.5">
+                  <button id="soloQueueBtn" type="button" class="h-8 px-2.5 rounded-lg border text-[12px] font-medium transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--dim)">Xếp hàng</button>
+                  <button id="soloSteerBtn" type="button" class="h-8 px-2.5 rounded-lg text-[12px] font-medium text-white transition-colors" style="background:var(--pending)">Lái hướng</button>
+                </div>
+
+                <!-- Clean SVG Context Ring (% ONLY exterior) -->
+                <div class="relative">
+                  <button id="ctxRingBtn" class="h-8 px-2 rounded-lg border flex items-center gap-1.5 text-[11.5px] mono transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--dim)" title="Ngữ cảnh, tốc độ & chi phí">
+                    <svg width="18" height="18" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="9" fill="none" stroke="var(--line2)" stroke-width="2.6"/>
+                      <circle id="ctxRingArc" cx="12" cy="12" r="9" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="56.5" stroke-dashoffset="54" transform="rotate(-90 12 12)"/>
+                    </svg>
+                    <span id="ctxPctLabel">4%</span>
+                  </button>
+                  <div id="ctxPop" hidden class="absolute bottom-full right-0 mb-2 w-72 rounded-xl border p-3.5 text-[12px] z-40" style="background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-lg)"></div>
+                </div>
+
+                <!-- Send / Stop Button -->
+                <button id="soloSendBtn" class="h-8 w-8 rounded-full grid place-items-center transition-all hover:brightness-110" style="background:var(--accent);color:#fff" aria-label="Gửi">
+                  <svg id="soloSendIcon" class="ic ic-s"><use href="#i-up"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="soloQuickChips" class="chat-container flex flex-wrap justify-center gap-2 mt-3.5">
+          <button data-quick-prompt="Tóm tắt cấu trúc workspace hiện tại và chỉ ra các module chính." class="px-3 py-1.5 rounded-full border text-[12.5px] transition-colors hover:border-blue-400" style="border-color:var(--line);background:var(--surface);color:var(--dim)">Cấu trúc workspace</button>
+          <button data-quick-prompt="Kiểm tra bước upload artifact verify-logs trong .github/workflows/ci.yml" class="px-3 py-1.5 rounded-full border text-[12.5px] transition-colors hover:border-blue-400" style="border-color:var(--line);background:var(--surface);color:var(--dim)">Xem lỗi ci.yml</button>
+          <button data-quick-prompt="Giải thích luật #10 và #14 trong xtask/src/laws.rs" class="px-3 py-1.5 rounded-full border text-[12.5px] transition-colors hover:border-blue-400" style="border-color:var(--line);background:var(--surface);color:var(--dim)">Giải thích laws.rs</button>
+        </div>
+      </div>
+
+      <div class="spacer-bottom"></div>
+    </section>
+
+    <!-- ══════════ MODE PANE: TEAM ══════════ -->
+    <section id="pane-team" data-mode-pane="team" hidden data-team-root data-tab="chat" class="flex flex-col min-h-0 flex-1 overflow-hidden" style="background:var(--bg)">
+      <div class="h-11 flex-none px-4 flex items-center gap-3 border-b" style="background:var(--surface);border-color:var(--line)">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="teamRoomName" class="mono font-semibold text-[13.5px] truncate">#ci-logs</span>
+          <span class="mono text-[11px] px-1.5 py-0.5 rounded border hidden sm:inline" style="border-color:var(--line);background:var(--surface2);color:var(--faint)">rev 3 · 8f3a91c2</span>
+        </div>
+
+        <div class="flex items-center p-0.5 rounded-lg border" style="border-color:var(--line);background:var(--surface2)">
+          <button data-set-tab="chat"  class="team-tab-btn h-7 px-2.5 rounded-md text-[12px] font-medium flex items-center gap-1.5">
+            <svg class="ic ic-xs"><use href="#i-chat"/></svg><span>Trò chuyện</span>
+          </button>
+          <button data-set-tab="board" class="team-tab-btn h-7 px-2.5 rounded-md text-[12px] font-medium flex items-center gap-1.5">
+            <svg class="ic ic-xs"><use href="#i-board"/></svg><span>Bảng việc</span>
+          </button>
+          <button data-set-tab="dag"   class="team-tab-btn h-7 px-2.5 rounded-md text-[12px] font-medium flex items-center gap-1.5">
+            <svg class="ic ic-xs"><use href="#i-dag"/></svg><span>Sơ đồ</span>
+          </button>
+        </div>
+
+        <div class="ml-auto flex items-center gap-2">
+          <button id="replayHandoffBtn" class="h-7 px-2.5 rounded-lg border text-[12px] font-medium flex items-center gap-1.5 transition-colors" style="border-color:var(--line);background:var(--surface2);color:var(--ink)">
+            <span class="hidden sm:inline">Phát lại handoff.ndjson</span>
+            <span class="sm:hidden">Replay</span>
+            <span id="replayStepBadge" class="mono text-[10.5px]" style="color:var(--accent)">5/5</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Team Tab: Chat -->
+      <div id="team-tab-chat" data-tab-pane="chat" class="stage-flex">
+        <div class="spacer-top"></div>
+
+        <div id="teamScrollWrap" class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+          <div id="teamStream" class="chat-container chat-body space-y-4"></div>
+        </div>
+
+        <div id="teamEmptyHero" hidden class="px-5 pb-4 text-center">
+          <div class="chat-container">
+            <h2 id="teamEmptyTitle" class="text-[20px] font-semibold tracking-tight mb-1">#phong-moi</h2>
+            <p class="text-[13.5px]" style="color:var(--dim)">Phòng mới chưa có tin nhắn. Gọi <span class="mono">@opencode</span> hoặc <span class="mono">@codex</span> để giao việc.</p>
+          </div>
+        </div>
+
+        <div class="px-5 pb-4 pt-1 flex-none">
+          <div class="composer-wrap">
+            <div id="teamAcMenu" hidden class="absolute bottom-full left-0 mb-2 w-full max-w-[460px] rounded-xl border p-1.5 z-40 max-h-[240px] overflow-y-auto" style="background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-lg)"></div>
+            <div id="teamComposerShell" class="composer-shell">
+              <div id="teamChipsStrip" hidden class="flex flex-wrap gap-1.5 mb-2.5"></div>
+              <textarea id="teamInput" class="composer-ta" rows="2" placeholder="Nhắn vào phòng… Gõ @ tệp/agent hoặc / lệnh nhanh"></textarea>
+              <div class="flex items-center gap-2">
+                <button id="teamAttachBtn" class="h-8 w-8 rounded-lg border grid place-items-center" style="border-color:var(--line);background:var(--surface2);color:var(--dim)" title="Đính kèm tệp hoặc ảnh">
+                  <svg class="ic ic-s"><use href="#i-paperclip"/></svg>
+                </button>
+                <span id="teamPendingHint" class="mono text-[11.5px]" style="color:var(--pending)"></span>
+                <button id="teamSendBtn" class="ml-auto h-8 w-8 rounded-full grid place-items-center transition-all hover:brightness-110" style="background:var(--accent);color:#fff" aria-label="Gửi tin nhắn phòng">
+                  <svg class="ic ic-s"><use href="#i-up"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="spacer-bottom"></div>
+      </div>
+
+      <!-- Team Tab: Board (Kanban) -->
+      <div id="team-tab-board" data-tab-pane="board" hidden class="min-h-0 flex-1 overflow-y-auto p-5">
+        <div id="kanbanBoard" class="max-w-[1160px] mx-auto grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+      </div>
+
+      <!-- Team Tab: Wave DAG + Clickable Unit Inspector -->
+      <div id="team-tab-dag" data-tab-pane="dag" hidden class="min-h-0 flex-1 overflow-y-auto p-5">
+        <div class="max-w-[1020px] mx-auto space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="text-[13px]" style="color:var(--dim)">Bấm vào từng đơn vị để mở chi tiết lease, phạm vi tệp, log gần đây và chạy lại.</div>
+            <span class="mono text-[11.5px]" style="color:var(--faint)">Wave DAG · animated</span>
+          </div>
+          <div id="dagStage" class="relative rounded-2xl border p-6 overflow-x-auto" style="background:var(--surface);border-color:var(--line)"></div>
+          <div id="dagInspector" class="rounded-2xl border p-5" style="background:var(--surface);border-color:var(--line)"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ MODE PANE: SETTINGS ══════════ -->
+    <section id="pane-settings" data-mode-pane="settings" hidden data-settings-root data-stab="mcp" class="flex flex-col min-h-0 flex-1 overflow-hidden" style="background:var(--bg)">
+      <div class="h-12 flex-none px-5 flex items-center gap-4 border-b" style="background:var(--surface);border-color:var(--line)">
+        <div class="flex items-center gap-1.5 overflow-x-auto">
+          <button data-set-stab="mcp"       class="stab-btn h-8 px-3 rounded-lg text-[13px] font-medium whitespace-nowrap">MCP</button>
+          <button data-set-stab="providers" class="stab-btn h-8 px-3 rounded-lg text-[13px] font-medium whitespace-nowrap">Nguồn model</button>
+          <button data-set-stab="agents"    class="stab-btn h-8 px-3 rounded-lg text-[13px] font-medium whitespace-nowrap">Agent ngoài</button>
+          <button data-set-stab="ui"        class="stab-btn h-8 px-3 rounded-lg text-[13px] font-medium whitespace-nowrap">Giao diện</button>
+        </div>
+        <button id="settingsBackBtn" class="ml-auto h-8 px-3 rounded-lg border text-[12.5px] font-medium whitespace-nowrap" style="border-color:var(--line);background:var(--surface2);color:var(--ink)">← Quay lại</button>
+      </div>
+
+      <div class="min-h-0 flex-1 overflow-y-auto p-6">
+        <div class="max-w-[920px] mx-auto pb-10">
+          <div data-stab-pane="mcp"       id="stab-mcp"></div>
+          <div data-stab-pane="providers" id="stab-providers" hidden></div>
+          <div data-stab-pane="agents"    id="stab-agents" hidden></div>
+          <div data-stab-pane="ui"        id="stab-ui" hidden></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- ═════════════════════ FLOATING APPROVAL PILL ═════════════════════ -->
+<div id="floatingApprovalPill" hidden class="rounded-xl px-3.5 py-2.5 flex items-center gap-3 flex-wrap reveal">
+  <div class="flex items-center gap-2 min-w-0">
+    <span class="h-2 w-2 rounded-full flex-none" style="background:var(--pending)"></span>
+    <span class="text-[12.5px] font-medium truncate">opencode chờ duyệt · <span class="mono">ci.yml</span></span>
+  </div>
+  <div class="flex items-center gap-1.5 ml-auto">
+    <button id="pillViewBtn"  class="h-7 px-2.5 rounded-lg border text-[11.5px] font-medium" style="border-color:var(--line);background:var(--surface2);color:var(--dim)">Xem</button>
+    <button id="pillDenyBtn"  class="h-7 px-2.5 rounded-lg border text-[11.5px] font-medium" style="border-color:var(--line);color:var(--dim)">Từ chối</button>
+    <button id="pillAllowBtn" class="h-7 px-2.5 rounded-lg text-[11.5px] font-medium text-white" style="background:var(--accent)">Cho phép</button>
+  </div>
+</div>
+
+<!-- ═════════════════════ RESIZABLE SLIDE-OVER DRAWER (Tệp & Diff) ═════════════════════ -->
+<div id="drawerBackdrop"></div>
+<aside id="drawer" data-drawer-root data-dtab="files">
+  <div id="drawerResizeHandle" title="Kéo để đổi độ rộng ngăn"></div>
+
+  <div class="h-12 flex-none px-3 flex items-center gap-2 border-b" style="border-color:var(--line);background:var(--surface)">
+    <div class="flex items-center gap-1 overflow-x-auto min-w-0">
+      <button data-set-dtab="diff"  class="dtab-btn h-7 px-2.5 rounded-md text-[12.5px] font-medium whitespace-nowrap">Diff</button>
+      <button data-set-dtab="files" class="dtab-btn h-7 px-2.5 rounded-md text-[12.5px] font-medium whitespace-nowrap">Tệp</button>
+      <button data-set-dtab="lease" class="dtab-btn h-7 px-2.5 rounded-md text-[12.5px] font-medium whitespace-nowrap">Lease & đơn vị</button>
+      <button data-set-dtab="wire"  class="dtab-btn h-7 px-2.5 rounded-md text-[12.5px] font-medium whitespace-nowrap">Wire</button>
+      <button data-set-dtab="laws"  class="dtab-btn h-7 px-2.5 rounded-md text-[12.5px] font-medium whitespace-nowrap">Luật</button>
+    </div>
+
+    <div class="ml-auto flex items-center gap-1.5 flex-none">
+      <div class="hidden sm:flex items-center p-0.5 rounded-lg border text-[11px]" style="border-color:var(--line);background:var(--surface2)">
+        <button data-drawer-size="compact" class="dsize-btn px-2 py-0.5 rounded font-medium">Gọn</button>
+        <button data-drawer-size="wide"    class="dsize-btn px-2 py-0.5 rounded font-medium">Rộng</button>
+        <button data-drawer-size="full"    class="dsize-btn px-2 py-0.5 rounded font-medium">Toàn cảnh</button>
+      </div>
+      <button id="drawerCloseBtn" class="h-7 w-7 rounded-md grid place-items-center transition-colors" style="color:var(--dim)" aria-label="Đóng ngăn bên">
+        <svg class="ic ic-s"><use href="#i-x"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Drawer Panes -->
+  <div class="min-h-0 flex-1 overflow-hidden flex flex-col">
+    <div id="dtab-diff"  data-dtab-pane="diff"  hidden class="min-h-0 flex-1 overflow-y-auto p-4"></div>
+    <div id="dtab-files" data-dtab-pane="files" class="min-h-0 flex-1 overflow-hidden"></div>
+    <div id="dtab-lease" data-dtab-pane="lease" hidden class="min-h-0 flex-1 overflow-y-auto p-4"></div>
+    <div id="dtab-wire"  data-dtab-pane="wire"  hidden class="min-h-0 flex-1 overflow-y-auto p-4"></div>
+    <div id="dtab-laws"  data-dtab-pane="laws"  hidden class="min-h-0 flex-1 overflow-y-auto p-4"></div>
+
+    <!-- Sticky Line Comments Aggregate Footer -->
+    <div id="commentsFooter" hidden class="flex-none border-t px-4 py-2.5 flex items-center gap-2 flex-wrap" style="border-color:var(--line);background:var(--surface2)"></div>
+  </div>
+</aside>
+
+<!-- ═════════════════════ COLLEAGUE POPOVER ═════════════════════ -->
+<div id="empPopover" hidden class="fixed z-50 w-64 rounded-xl border p-3.5 text-[12.5px]" style="background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-lg)"></div>
+
+<!-- ═════════════════════ COMMAND PALETTE (Ctrl+K) ═════════════════════ -->
+<div id="paletteOverlay" hidden class="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4" style="background:rgba(0,0,0,0.48);backdrop-filter:blur(2px)">
+  <div class="w-full max-w-[540px] rounded-2xl border overflow-hidden" style="background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-lg)">
+    <div class="h-12 px-4 flex items-center gap-2.5 border-b" style="border-color:var(--line)">
+      <svg class="ic ic-s" style="color:var(--faint)"><use href="#i-search"/></svg>
+      <input id="paletteInput" type="text" placeholder="Gõ lệnh, tệp, phòng hoặc tìm kiếm…" class="flex-1 bg-transparent outline-none text-[14px]" style="color:var(--ink)" />
+      <kbd class="mono text-[10.5px] px-1.5 py-0.5 rounded border" style="border-color:var(--line);background:var(--surface2);color:var(--faint)">Esc</kbd>
+    </div>
+    <div id="paletteList" class="max-h-[340px] overflow-y-auto p-1.5"></div>
+  </div>
+</div>
+
+<!-- ═════════════════════ MODAL OVERLAY (Add WS / Add Provider / Confirm MCP / Lightbox / Comments List) ═════════════════════ -->
+<div id="modalOverlay" hidden class="fixed inset-0 z-[55] flex items-center justify-center p-4" style="background:rgba(0,0,0,0.56);backdrop-filter:blur(2px)">
+  <div id="modalCard" class="w-full max-w-[460px] rounded-2xl border p-5" style="background:var(--surface);border-color:var(--line);box-shadow:var(--shadow-lg)"></div>
+</div>
+
+<!-- ═════════════════════ TOAST ═════════════════════ -->
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] px-3.5 py-2 rounded-xl border text-[13px] transition-all duration-200 pointer-events-none opacity-0" style="background:var(--surface2);border-color:var(--line2);color:var(--ink);box-shadow:var(--shadow-lg)"></div>
+
+<script>
+(() => {
+  'use strict';
+  const STORAGE_KEY = 'felinum_v76_state';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+  /* ── Toast & Copy helpers ── */
+  let toastTimer;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.style.opacity = '1';
+    el.style.transform = 'translate(-50%, -4px)';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transform = 'translate(-50%, 0)';
+    }, 2800);
+  }
+  function copyText(txt) {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.cssText = 'position:fixed;top:-99px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    return Promise.resolve(ok);
+  }
+
+  /* ── Syntax Highlighter ── */
+  const HL = {
+    yml:  { re: /(#[^\n]*)|("[^"\n]*")|\b(name|on|jobs|runs-on|steps|uses|with|path|if-no-files-found|retention-days|if|run|push|branches|pull_request)\b(?=\s*:)|(:)|(-?\d+)/g, cls: ['com','str','attr','kw','num'] },
+    rust: { re: /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*")|\b(pub|fn|let|mut|if|else|return|struct|enum|impl|use|mod|match|const|type|Result|Ok|Err|Option|Some|None|self|Self|bool|usize|u8|u32|u64|str|String|Vec)\b|\b([A-Z][A-Za-z0-9_]+)\b|\b(\d+)\b|([a-z_][A-Za-z0-9_]*)(?=\s*\()/g, cls: ['com','str','kw','typ','num','fn'] },
+    toml: { re: /(#[^\n]*)|("[^"\n]*")|^\s*(\[[^\]]+\])|\b([A-Za-z0-9_-]+)(?=\s*=)|\b(true|false)\b/gm, cls: ['com','str','typ','attr','kw'] },
+    js:   { re: /(\/\/[^\n]*)|("(?:[^"\\\n]|\\.)*"|'[^'\n]*'|`[^`\n]*`)|\b(import|export|default|from|const|let|function|return|if|else|interface|type|new|async|await)\b|\b(\d+)\b|([a-zA-Z_][A-Za-z0-9_]*)(?=\s*\()/g, cls: ['com','str','kw','num','fn'] },
+    md:   { re: /^(#{1,3}[^\n]*)|(`[^`\n]+`)|(\*\*[^*\n]+\*\*)/gm, cls: ['fn','str','kw'] },
+    json: { re: /("(?:[^"\\]|\\.)*")(?=\s*:)|("(?:[^"\\]|\\.)*")|\b(true|false|null)\b|(-?\d+)/g, cls: ['attr','str','kw','num'] },
+  };
+  function hl(src, lang = 'rust') {
+    const L = HL[lang] || HL.rust;
+    let out = '', last = 0, m;
+    L.re.lastIndex = 0;
+    while ((m = L.re.exec(src)) !== null) {
+      out += esc(src.slice(last, m.index));
+      let k = 'kw';
+      for (let i = 1; i < m.length; i++) if (m[i] !== undefined) { k = L.cls[i - 1]; break; }
+      out += `<span class="tk-${k}">${esc(m[0])}</span>`;
+      last = m.index + m[0].length;
+    }
+    return out + esc(src.slice(last));
+  }
+  const langOf = (path) => {
+    if (/\.ya?ml$/i.test(path)) return 'yml';
+    if (/\.rs$/i.test(path)) return 'rust';
+    if (/\.toml$/i.test(path)) return 'toml';
+    if (/\.(m?js|ts|tsx|astro)$/i.test(path)) return 'js';
+    if (/\.md$/i.test(path)) return 'md';
+    if (/\.(json|ndjson)$/i.test(path)) return 'json';
+    return 'rust';
+  };
+  const fmtBytes = (n) => n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`;
+
+  /* ── Default Workspaces & Files (Clean Core Rust, no office writers in tool-runtime/src/lib.rs) ── */
+  const BASE_WORKSPACES = {
+    felinum: {
+      name: 'felinum',
+      branch: 'fix/ci-log-upload-path',
+      ignored: '.git/, target/, node_modules/',
+      files: {
+        'Cargo.toml': {
+          status: null,
+          content: `[workspace]
+resolver = "2"
+members = [
+  "protocol",
+  "tool-runtime",
+  "provider-plane",
+  "runtime",
+  "supervisor",
+  "process-tree",
+  "xtask",
+]
+
+[workspace.package]
+version = "0.7.6"
+edition = "2021"
+license = "MIT OR Apache-2.0"`
+        },
+        'AGENTS.md': {
+          status: null,
+          content: `# AGENTS.md — felinum cockpit
+
+- Mọi thao tác đọc/ghi tệp phải đi qua \`tool-runtime\` workspace jail.
+- Không đọc \`.env\`, khóa SSH hoặc tệp bí mật trong deny-list.
+- Luôn giữ single-writer lease ở chế độ Team.
+- Chạy \`cargo run -p xtask -- laws\` trước khi mở PR.`
+        },
+        '.github/workflows/ci.yml': {
+          status: 'M',
+          modLines: [77],
+          content: [
+            'name: CI',
+            '',
+            'on:',
+            '  push:',
+            '    branches: ["main"]',
+            '  pull_request:',
+            '',
+            'jobs:',
+            '  verify:',
+            '    runs-on: ubuntu-latest',
+            '    steps:',
+            '      - name: Checkout repository',
+            '        uses: actions/checkout@v4',
+            '',
+            '      - name: Install Rust toolchain',
+            '        uses: dtolnay/rust-toolchain@stable',
+            '',
+            '      - name: Check formatting',
+            '        run: cargo fmt --all -- --check',
+            '',
+            '      - name: Run xtask laws',
+            '        run: cargo run -p xtask -- laws',
+            '',
+            ...Array.from({ length: 48 }, (_, i) => i === 0 ? '      # ... các bước build & kiểm thử workspace ...' : (i % 12 === 0 ? `      # step group ${i / 12}` : '')),
+            '      - name: Gate logs',
+            '        if: failure()',
+            '        uses: actions/upload-artifact@v4',
+            '        with:',
+            '          name: verify-logs',
+            '          path: xtask/out/verify-*/*.log',
+            '          if-no-files-found: warn',
+            '          retention-days: 14',
+            '',
+            '      - name: Summary',
+            '        if: always()',
+            '        run: echo "CI run complete"',
+          ].slice(0, 82).join('\n'),
+        },
+        'protocol/src/lib.rs': {
+          status: null,
+          content: `//! Wire types for felinum Team orchestration (v1).
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Envelope {
+    pub v: u32,
+    pub seq: u64,
+    pub ts_ms: u64,
+    pub event: Event,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", content = "payload", rename_all = "snake_case")]
+pub enum Event {
+    Plan { plan_id: String, rev: u32 },
+    PlanApproved { plan_revision_hash: String },
+    Handoff { card_id: String, unit_id: String, target_cli: String },
+    HandoffDenied { card_id: String, unit_id: String, reason: String },
+}`
+        },
+        'tool-runtime/src/lib.rs': {
+          status: null,
+          content: `//! Core workspace jail enforcement and safe file reading.
+use std::path::{Component, Path, PathBuf};
+
+const DENY_LIST: &[&str] = &[".env", ".env.local", "id_rsa", "credentials.json"];
+
+pub fn resolve_safe(root: &Path, rel: &str) -> Result<PathBuf, &'static str> {
+    let candidate = Path::new(rel);
+    if candidate.is_absolute() {
+        return Err("absolute path denied");
+    }
+    for c in candidate.components() {
+        if matches!(c, Component::ParentDir) {
+            return Err("path traversal (..) denied");
+        }
+    }
+    let name = candidate.file_name().and_then(|s| s.to_str()).unwrap_or("");
+    if DENY_LIST.contains(&name) {
+        return Err("secret file denied by workspace jail");
+    }
+    Ok(root.join(candidate))
+}`
+        },
+        'provider-plane/src/lib.rs': {
+          status: null,
+          content: `//! Outbound egress policy for providers and MCP servers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EgressMode {
+    LocalOnly,
+    Allowlisted,
+    ProviderManaged,
+}
+
+pub fn is_allowed(mode: EgressMode, host: &str) -> bool {
+    match mode {
+        EgressMode::LocalOnly => host == "127.0.0.1" || host == "localhost",
+        EgressMode::Allowlisted => matches!(host, "api.openai.com" | "api.anthropic.com"),
+        EgressMode::ProviderManaged => true,
+    }
+}`
+        },
+        'runtime/src/team/mod.rs': {
+          status: 'A',
+          content: `//! Single-writer lease gate for multi-agent Team rooms.
+pub struct LeaseEntry {
+    pub id: String,
+    pub unit_id: String,
+    pub mode: LeaseMode,
+    pub paths: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LeaseMode {
+    Read,
+    Write,
+}
+
+pub fn can_grant(active: &[LeaseEntry], requested: LeaseMode) -> bool {
+    if requested == LeaseMode::Read {
+        return true;
+    }
+    !active.iter().any(|l| l.mode == LeaseMode::Write)
+}`
+        },
+        'supervisor/src/lib.rs': {
+          status: null,
+          content: `//! Process supervisor for ACP external agents.
+pub struct Caps {
+    pub turn_cap: u32,
+    pub timeout_ms: u64,
+    pub retry_budget: u8,
+}
+
+impl Default for Caps {
+    fn default() -> Self {
+        Self { turn_cap: 40, timeout_ms: 900_000, retry_budget: 2 }
+    }
+}`
+        },
+        'process-tree/src/lib.rs': {
+          status: null,
+          content: `//! Cross-platform child process tree cleanup.
+pub fn terminate_group(pid: u32) -> Result<(), String> {
+    if pid == 0 {
+        return Err("invalid pid 0".into());
+    }
+    // Unix: killpg(pid, SIGTERM) -> wait -> SIGKILL
+    // Windows: TerminateJobObject
+    Ok(())
+}`
+        },
+        'xtask/src/laws.rs': {
+          status: 'U',
+          content: `//! Repository architectural laws (run via \`cargo run -p xtask -- laws\`).
+pub struct LawResult {
+    pub id: u8,
+    pub name: &'static str,
+    pub passed: bool,
+    pub detail: &'static str,
+}
+
+pub fn run_all() -> Vec<LawResult> {
+    vec![
+        LawResult { id: 4,  name: "python-free tree", passed: true, detail: "ok" },
+        LawResult { id: 5,  name: "registry reads both directions", passed: true, detail: "ok" },
+        LawResult { id: 7,  name: "no secret leak in fixtures", passed: true, detail: "ok" },
+        LawResult { id: 10, name: "manifest floors match locks (gap 18)", passed: false, detail: "protocol/Cargo.lock untracked" },
+        LawResult { id: 13, name: "handoff is declared wire type", passed: true, detail: "ok" },
+        LawResult { id: 14, name: "dependency licence allowlist (gap 18)", passed: false, detail: "xtask/Cargo.lock untracked" },
+    ]
+}`
+        },
+        'presets/mcp.json': {
+          status: null,
+          content: `{
+  "defaults": { "enabled": false },
+  "presets": [
+    { "id": "browser", "label": "Duyệt web", "egress": "outside", "soloOnly": true },
+    { "id": "office",  "label": "Office", "egress": "workspace", "soloOnly": false },
+    { "id": "fetch",   "label": "Đọc web tĩnh", "egress": "gate", "soloOnly": false },
+    { "id": "media",   "label": "Media & FFmpeg", "egress": "outside", "soloOnly": true },
+    { "id": "blender", "label": "Blender headless", "egress": "local", "soloOnly": true }
+  ]
+}`
+        },
+        'docs/SPEC.md': {
+          status: null,
+          content: `# felinum v7.6 — Tóm tắt kiến trúc
+
+## Nguyên tắc cốt lõi
+- **Workspace jail**: chặn đường dẫn tuyệt đối, \`..\` và tệp bí mật (\`.env\`).
+- **Single-writer lease**: tại một thời điểm chỉ một đơn vị giữ quyền \`write\`.
+- **Hàng đợi & Lái hướng**: xếp hàng hoặc điều chỉnh hướng ngay khi agent đang chạy.`
+        },
+        '.env': {
+          status: null,
+          blocked: true,
+          content: '',
+        },
+      },
+    },
+    codinum: {
+      name: 'codinum',
+      branch: 'main',
+      ignored: '.git/, dist/, node_modules/',
+      files: {
+        'astro.config.mjs': {
+          status: null,
+          content: `import { defineConfig } from 'astro/config';\n\nexport default defineConfig({\n  site: 'https://codinum.local',\n  output: 'static',\n});`
+        },
+        'src/pages/index.astro': {
+          status: 'M',
+          modLines: [6],
+          content: `---\nimport { tracks } from '../data/tracks';\n---\n<html lang="vi">\n  <body>\n    <h1>codinum — Lộ trình Rust & hệ thống</h1>\n  </body>\n</html>`
+        },
+      },
+    },
+    tempinum: {
+      name: 'tempinum',
+      branch: 'feat/focus-timer',
+      ignored: '.git/, dist/, node_modules/',
+      files: {
+        'package.json': {
+          status: null,
+          content: `{\n  "name": "tempinum",\n  "version": "0.3.0",\n  "private": true\n}`
+        },
+        'src/App.tsx': {
+          status: 'M',
+          modLines: [5],
+          content: `export default function App() {\n  return (\n    <main className="p-8 text-center">\n      <h1>tempinum · Phiên tập trung</h1>\n      <p className="font-mono text-5xl">25:00</p>\n    </main>\n  );\n}`
+        },
+      },
+    },
+  };
+
+  /* ── Shared Diff Data (Unified + Side-by-Side) ── */
+  const CI_DIFF_LINES = [
+    { n: 72, k: ' ', t: '- name: Gate logs' },
+    { n: 73, k: ' ', t: '  if: failure()' },
+    { n: 74, k: ' ', t: '  uses: actions/upload-artifact@v4' },
+    { n: 75, k: ' ', t: '  with:' },
+    { n: 76, k: ' ', t: '    name: verify-logs' },
+    { n: 77, k: '-', t: '    path: xtask/out/' },
+    { n: 77, k: '+', t: '    path: xtask/out/verify-*/*.log' },
+    { n: 78, k: ' ', t: '    if-no-files-found: warn' },
+    { n: 79, k: ' ', t: '    retention-days: 14' },
+  ];
+
+  const LAWS_LINES = [
+    { t: '  law #4   python-free tree                       PASS', ok: true },
+    { t: '  law #5   registry reads both directions         PASS', ok: true },
+    { t: '  law #7   no secret leak in fixtures             PASS', ok: true },
+    { t: '  law #13  handoff is a declared wire type        PASS', ok: true },
+    { t: '  law #10  manifest floors match locks (gap 18)   FAIL', ok: false },
+    { t: '      · protocol: protocol/Cargo.lock is not tracked', ok: false },
+    { t: '  law #14  dependency licence allowlist (gap 18)  FAIL', ok: false },
+    { t: '      · xtask: xtask/Cargo.lock is not tracked', ok: false },
+    { t: 'GATE: FAIL (2 check(s) failed)', ok: false },
+  ];
+
+  const HANDOFF_FRAMES = [
+    { seq: 1, kind: 'plan',           label: 'plan-ci-logs rev 3 · 4 đơn vị', payload: '{"v":1,"seq":1,"event":{"kind":"plan","plan_id":"plan-ci-logs","rev":3,"units":["u1","u2","u3","u4"]}}' },
+    { seq: 2, kind: 'plan_approved',  label: 'đã duyệt plan_revision_hash 8f3a91c2', payload: '{"v":1,"seq":2,"event":{"kind":"plan_approved","plan_revision_hash":"8f3a91c2"}}' },
+    { seq: 3, kind: 'handoff',        label: 'card-u2 → opencode (write ci.yml)', payload: '{"v":1,"seq":3,"event":{"kind":"handoff","card_id":"card-u2","unit_id":"u2","target_cli":"opencode","lease":"write"}}' },
+    { seq: 4, kind: 'handoff_denied', label: 'card-u3 → codex (handoff_denied)', payload: '{"v":1,"seq":4,"event":{"kind":"handoff_denied","card_id":"card-u3","unit_id":"u3","target_cli":"codex"}}' },
+    { seq: 5, kind: 'handoff',        label: 'card-u4 → felinum (read gate)', payload: '{"v":1,"seq":5,"event":{"kind":"handoff","card_id":"card-u4","unit_id":"u4","target_cli":"felinum","lease":"read"}}' },
+  ];
+
+  const EMPLOYEES = [
+    { key: 'felinum',  mono: 'FE', name: 'felinum',  role: 'Điều phối', c: 'native',   online: true,  lease: '—', note: 'Phát hành kế hoạch và nghiệm thu đơn vị.' },
+    { key: 'opencode', mono: 'OC', name: 'opencode', role: 'Dev Rust',  c: 'opencode', online: true,  lease: 'lease-u2 (write)', note: 'Triển khai bản vá .github/workflows/ci.yml.' },
+    { key: 'codex',    mono: 'CX', name: 'codex',    role: 'Reviewer',  c: 'codex',    online: true,  lease: 'chờ u2 (seq 4 denied)', note: 'Soát hợp đồng bàn giao chỉ đọc.' },
+    { key: 'kilo',     mono: 'KL', name: 'kilo',     role: 'Hỗ trợ',    c: 'kilo',     online: false, lease: '—', note: 'Sẵn sàng tham gia phòng mới.' },
+  ];
+
+  const SLASH_COMMANDS = [
+    { cmd: '/diff',    desc: 'Mở ngăn Tệp & Diff ở tab Diff' },
+    { cmd: '/files',   desc: 'Mở cây thư mục workspace' },
+    { cmd: '/search',  desc: 'Tìm nội dung trong workspace (Ctrl+Shift+F)' },
+    { cmd: '/mcp',     desc: 'Mở Cài đặt → MCP' },
+    { cmd: '/compact', desc: 'Tóm tắt ngữ cảnh sang phiên mới' },
+    { cmd: '/review',  desc: 'Chèn mẫu yêu cầu rà soát diff hiện tại' },
+    { cmd: '/recall',  desc: 'Mở danh sách phiên gần đây' },
+  ];
+
+  /* ── Default State Factory ── */
+  function createDefaultState() {
+    return {
+      theme: 'dark',
+      mode: 'solo',
+      prevMode: 'solo',
+      teamTab: 'chat',
+      settingsTab: 'mcp',
+      drawerTab: 'files',
+      drawerOpen: false,
+      drawerWidth: 760,
+      drawerPreset: 'wide',
+      diffLayout: 'unified', // 'unified' | 'split'
+      approvalMode: 'ask',   // 'ask' | 'scope' | 'full'
+      activeModelId: 'Qwen3-32b · llama.cpp',
+      workspaces: JSON.parse(JSON.stringify(BASE_WORKSPACES)),
+      activeWorkspaceId: 'felinum',
+      wsOpen: { felinum: true, codinum: false, tempinum: false },
+      activeSessionId: 's-new',
+      sessions: {
+        felinum: [
+          { id: 's-new', title: 'Phiên mới', empty: true, ctxPct: 4, msgs: [] },
+          { id: 's-ci',  title: 'Thu gọn artifact verify-logs', empty: false, ctxPct: 78, ciState: 'applied', msgs: [] },
+        ],
+        codinum: [{ id: 'c-new', title: 'Phiên mới', empty: true, ctxPct: 4, msgs: [] }],
+        tempinum: [{ id: 't-new', title: 'Phiên mới', empty: true, ctxPct: 4, msgs: [] }],
+      },
+      rooms: {
+        'ci-logs': {
+          id: 'ci-logs',
+          name: '#ci-logs',
+          empty: false,
+          replayStep: 5,
+          messages: [
+            { who: 'felinum',  at: '04:03', text: 'Mình mở phòng **#ci-logs** (rev 3). @opencode xử lý `u2` sửa bước upload log trong `.github/workflows/ci.yml`, @codex soát `u3` sau khi xong.' },
+            { who: 'opencode', at: '04:03', text: 'Nhận `u2`! Đã tách `path: xtask/out/verify-*/*.log` để không kéo theo `target/`. Kiểm tra chéo thêm ở `xtask/src/laws.rs` nhé.', card: true },
+            { who: 'codex',    at: '04:04', text: 'Bản vá sạch. Lưu ý ở frame `seq 4`, `card-u3` đang mang trạng thái `handoff_denied` nên mình chờ revision tiếp theo.' },
+          ],
+        },
+      },
+      roomSeq: 1,
+      activeRoomId: 'ci-logs',
+      teamApprovalState: 'pending', // 'pending' | 'approved' | 'denied'
+      dagUnits: [
+        { id: 'u1', title: 'Khoanh vùng ci.yml', cli: 'felinum',  wave: 1, status: 'done',    col: 'ready',  leaseOwner: 'đã giải phóng', scope: ['.github/workflows/ci.yml'], logs: ['[04:01] read_file .github/workflows/ci.yml (72-79)', '[04:01] phát hiện xtask/out/ nặng 588 MB'] },
+        { id: 'u2', title: 'Sửa upload log',     cli: 'opencode', wave: 2, status: 'pending', col: 'need',   leaseOwner: 'đang giữ (write)', scope: ['.github/workflows/ci.yml'], logs: ['[04:03] tạo bản vá +1/-1 dòng 77', '[04:03] chờ bạn duyệt để ghi xuống đĩa'] },
+        { id: 'u3', title: 'Review chỉ đọc',     cli: 'codex',    wave: 3, status: 'blocked', col: 'review', leaseOwner: 'chờ u2', scope: ['.github/workflows/ci.yml', 'xtask/src/laws.rs'], logs: ['[04:04] seq 4: handoff_denied (chưa nhả write lease)', '[04:04] đang chờ revision kế tiếp'] },
+        { id: 'u4', title: 'Kiểm tra gate',      cli: 'felinum',  wave: 3, status: 'doing',   col: 'doing',  leaseOwner: 'đang giữ (read)', scope: ['xtask/src/laws.rs'], logs: ['[04:04] #4, #5, #7, #13 PASS', '[04:04] #10, #14 FAIL (gap 18 lockfile)'] },
+      ],
+      selectedUnitId: 'u2',
+      providers: [
+        { name: 'llama.cpp',         model: 'Qwen3-32b · llama.cpp',       price: 'free / local', note: 'cục bộ trên máy', local: true },
+        { name: 'Ollama',            model: 'qwen2.5-coder:14b · Ollama',  price: 'free / local', note: 'cục bộ qua localhost', local: true },
+        { name: 'OpenRouter',        model: 'deepseek-r1 · OpenRouter',    price: 'free / paid',  note: 'gateway dual model-id', local: false },
+        { name: 'Groq',              model: 'llama-3.3-70b · Groq',        price: 'free / paid',  note: 'tốc độ cao', local: false },
+        { name: 'Google AI Studio',  model: 'gemini-2.5-pro · Google',     price: 'free / paid',  note: '1 ô secret', local: false },
+        { name: 'Anthropic',         model: 'claude-sonnet-4 · Anthropic', price: 'paid',         note: '1 ô secret', local: false },
+        { name: 'OpenAI',            model: 'gpt-4.1 · OpenAI',            price: 'paid',         note: '1 ô secret', local: false },
+        { name: 'DeepSeek',          model: 'deepseek-v3 · DeepSeek',      price: 'paid',         note: '1 ô secret', local: false },
+        { name: 'Z.ai',              model: 'glm-4.5 · Z.ai',              price: 'free / paid',  note: '1 ô secret', local: false },
+        { name: 'Mistral',           model: 'codestral · Mistral',         price: 'free / paid',  note: 'tối ưu code', local: false },
+        { name: 'xAI',               model: 'grok-3-mini · xAI',           price: 'paid',         note: '1 ô secret', local: false },
+        { name: 'Nara Router',       model: 'auto-fast · Nara Router',     price: 'no data',      note: 'gateway dual model-id', local: false },
+        { name: 'Together AI',       model: 'qwen3-coder · Together',      price: 'paid',         note: 'OpenAI-compatible', local: false },
+      ],
+      mcpPresets: [
+        { id: 'browser', name: 'Duyệt web',       note: 'ngoài egress · chỉ Solo', on: false, warn: true, confirmed: false },
+        { id: 'office',  name: 'Office',          note: 'đọc/ghi workspace',       on: false },
+        { id: 'fetch',   name: 'Đọc web tĩnh',    note: 'qua egress gate',         on: false },
+        { id: 'media',   name: 'Media & FFmpeg',  note: 'ngoài egress · chỉ Solo', on: false },
+        { id: 'blender', name: 'Blender headless',note: 'chỉ Solo',                on: false },
+      ],
+      agents: [
+        { name: 'opencode',    kind: 'ACP',     status: 'Chưa kiểm tra' },
+        { name: 'codex',       kind: 'ACP',     status: 'Chưa kiểm tra' },
+        { name: 'claude-code', kind: 'ACP',     status: 'Chưa kiểm tra' },
+        { name: 'kilo',        kind: 'ACP',     status: 'Chưa kiểm tra' },
+        { name: 'gemini-cli',  kind: 'ACP',     status: 'Chưa kiểm tra' },
+        { name: 'aider-acp',   kind: 'ACP',     status: 'Chưa kiểm tra' },
+        { name: 'Custom CLI preset', kind: 'non-ACP', status: 'Cần khai báo cờ spawn' },
+      ],
+      // File Explorer
+      openFileTabs: ['.github/workflows/ci.yml', 'xtask/src/laws.rs'],
+      activeFilePath: '.github/workflows/ci.yml',
+      explorerSearchMode: 'name', // 'name' | 'content'
+      fileFilter: '',
+      // Line Comments: [{ id, file, line, source, text }]
+      lineComments: [],
+    };
+  }
+
+  /* ── Load & Save localStorage Safely ── */
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return createDefaultState();
+      const parsed = JSON.parse(raw);
+      return { ...createDefaultState(), ...parsed };
+    } catch (_) {
+      return createDefaultState();
+    }
+  }
+  const state = loadState();
+  function saveState() {
+    try {
+      const copy = { ...state };
+      // Trim large dataUrls in stored sessions if needed
+      if (copy.sessions) {
+        copy.sessions = JSON.parse(JSON.stringify(copy.sessions, (k, v) => k === 'dataUrl' && typeof v === 'string' && v.length > 180000 ? '' : v));
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(copy));
+    } catch (_) {
+      // Ignore quota exceeded gracefully
+    }
+  }
+
+  /* ── Ephemeral Runtime UI State ── */
+  const ui = {
+    expandedFolders: new Set(['.github', '.github/workflows', 'protocol', 'tool-runtime', 'runtime', 'xtask', 'docs', 'presets']),
+    treeCollapsed: false,
+    treeFocusedIdx: -1,
+    fileScrollMap: {}, // path -> scrollTop
+    highlightLine: null, // { path, line }
+    ciStepsOpen: false,
+    ciDiffOpen: false,
+    ciTechOpen: false,
+    // Running turn & queue/steer simulation
+    running: false,
+    runStage: 0,
+    runTimer: null,
+    runSteers: [],
+    queue: [],
+    // Composer pending attachments
+    soloFiles: [],    // [path]
+    soloImages: [],   // [{ id, name, size, dataUrl }]
+    soloCommentRefs: [], // [{ id, file, line, text }]
+    teamFiles: [],
+    teamImages: [],
+    // Autocomplete
+    acTarget: null,   // 'solo' | 'team'
+    acItems: [],
+    acIdx: 0,
+    acTriggerStart: 0,
+    // Inline comment editor
+    commentDraft: null, // { source: 'file'|'diff', file, line }
+    modalOpen: false,
+    palHits: [],
+    palIdx: 0,
+  };
+
+  /* ── Helpers ── */
+  const getCurWs = () => state.workspaces[state.activeWorkspaceId] || state.workspaces.felinum;
+  const getCurSess = () => {
+    const list = state.sessions[state.activeWorkspaceId] || [];
+    return list.find((s) => s.id === state.activeSessionId) || list[0];
+  };
+  const getCurModel = () => state.providers.find((p) => p.model === state.activeModelId) || state.providers[0];
+
+  /* ── Theme & Drawer Width ── */
+  function applyTheme(t) {
+    state.theme = t;
+    document.documentElement.dataset.theme = t;
+    $('#themeIconSun').hidden = t === 'light';
+    $('#themeIconMoon').hidden = t === 'dark';
+    saveState();
+  }
+  function applyDrawerWidth(px) {
+    state.drawerWidth = px;
+    document.documentElement.style.setProperty('--drawer-w', typeof px === 'string' ? px : `${px}px`);
+    updateDrawerPresetButtons();
+    saveState();
+  }
+  applyTheme(state.theme);
+  applyDrawerWidth(state.drawerPreset === 'full' ? '92vw' : state.drawerWidth);
+
+  /* ── Synchronized Switchers (dataset + .hidden!) ── */
+  function setMode(mode) {
+    if (mode !== 'settings') state.prevMode = mode;
+    state.mode = mode;
+    $('#appShell').dataset.mode = mode;
+    $$('[data-mode-pane]').forEach((el) => { el.hidden = el.dataset.modePane !== mode; });
+    saveState();
+    renderAll();
+  }
+  function setTeamTab(tab) {
+    state.teamTab = tab;
+    const root = $('[data-team-root]');
+    root.dataset.tab = tab;
+    $$('[data-tab-pane]', root).forEach((el) => { el.hidden = el.dataset.tabPane !== tab; });
+    saveState();
+    renderAll();
+  }
+  function setStab(stab) {
+    state.settingsTab = stab;
+    const root = $('[data-settings-root]');
+    root.dataset.stab = stab;
+    $$('[data-stab-pane]', root).forEach((el) => { el.hidden = el.dataset.stabPane !== stab; });
+    saveState();
+    renderSettings();
+  }
+  function setDtab(dtab) {
+    state.drawerTab = dtab;
+    const root = $('#drawer');
+    root.dataset.dtab = dtab;
+    $$('[data-dtab-pane]', root).forEach((el) => { el.hidden = el.dataset.dtabPane !== dtab; });
+    saveState();
+    renderDrawer();
+  }
+
+  function setDrawerPreset(preset) {
+    state.drawerPreset = preset;
+    if (preset === 'compact') applyDrawerWidth(520);
+    else if (preset === 'wide') applyDrawerWidth(760);
+    else applyDrawerWidth('92vw');
+  }
+  function updateDrawerPresetButtons() {
+    $$('.dsize-btn').forEach((b) => {
+      const on = b.dataset.drawerSize === state.drawerPreset;
+      b.style.background = on ? 'var(--surface)' : 'transparent';
+      b.style.color = on ? 'var(--ink)' : 'var(--dim)';
+      b.style.boxShadow = on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none';
+    });
+  }
+  function openDrawer(tab) {
+    state.drawerOpen = true;
+    $('#drawer').classList.add('is-open');
+    $('#drawerBackdrop').classList.add('is-open');
+    setDtab(tab || state.drawerTab || 'files');
+  }
+  function closeDrawer() {
+    state.drawerOpen = false;
+    $('#drawer').classList.remove('is-open');
+    $('#drawerBackdrop').classList.remove('is-open');
+    saveState();
+  }
+
+  function openFileTab(path, targetLine = null) {
+    const ws = getCurWs();
+    if (!ws.files[path]) {
+      toast(`Không tìm thấy ${path} trong ${ws.name}.`);
+      return;
+    }
+    // Expand parent folders
+    const parts = path.split('/');
+    for (let i = 1; i < parts.length; i++) ui.expandedFolders.add(parts.slice(0, i).join('/'));
+    // Save current scroll
+    const sc = $('#codeViewerScroll');
+    if (sc && state.activeFilePath) ui.fileScrollMap[state.activeFilePath] = sc.scrollTop;
+
+    if (!state.openFileTabs.includes(path)) {
+      state.openFileTabs.push(path);
+      if (state.openFileTabs.length > 5) state.openFileTabs.shift();
+    }
+    state.activeFilePath = path;
+    ui.highlightLine = targetLine ? { path, line: targetLine } : null;
+    openDrawer('files');
+    requestAnimationFrame(() => {
+      const viewer = $('#codeViewerScroll');
+      if (!viewer) return;
+      if (targetLine) {
+        const row = $(`[data-file-line="${targetLine}"]`, viewer);
+        if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      } else if (ui.fileScrollMap[path] != null) {
+        viewer.scrollTop = ui.fileScrollMap[path];
+      }
+    });
+  }
+
+  /* Drawer left drag handle */
+  (() => {
+    const handle = $('#drawerResizeHandle');
+    const drawer = $('#drawer');
+    let dragging = false;
+    handle.addEventListener('mousedown', (e) => { dragging = true; drawer.classList.add('is-resizing'); e.preventDefault(); });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const maxW = Math.floor(window.innerWidth * 0.92);
+      const next = Math.max(440, Math.min(maxW, window.innerWidth - e.clientX));
+      state.drawerPreset = '';
+      applyDrawerWidth(next);
+    });
+    window.addEventListener('mouseup', () => { if (dragging) { dragging = false; drawer.classList.remove('is-resizing'); } });
+  })();
+
+  /* ── Format Inline Text with Clickable File Pills ── */
+  const fmtText = (s) => esc(s)
+    .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold">$1</strong>')
+    .replace(/`([a-zA-Z0-9_.\-/]+\.(?:yml|yaml|rs|toml|md|ts|tsx|mjs|astro|json)|\.env)`/g,
+      (_, p) => `<button type="button" class="file-link" data-open-file="${p}">${p}</button>`)
+    .replace(/`([^`]+)`/g, '<code class="mono text-[12.5px] px-1.5 py-[1px] rounded border" style="background:var(--surface2);border-color:var(--line)">$1</code>')
+    .replace(/@(felinum|opencode|codex|kilo)\b/g, '<span class="px-1 py-[1px] rounded font-medium" style="background:var(--accent-soft);color:var(--accent)">@$1</span>');
+
+  /* ── Modal Helper ── */
+  function openModal(html, maxW = '460px') {
+    const card = $('#modalCard');
+    card.style.maxWidth = maxW;
+    card.innerHTML = html;
+    $('#modalOverlay').hidden = false;
+    ui.modalOpen = true;
+  }
+  function closeModal() {
+    $('#modalOverlay').hidden = true;
+    ui.modalOpen = false;
+  }
+
+  /* ── Floating Approval Pill ── */
+  function renderFloatingPill() {
+    const isViewingTarget = state.mode === 'team' && state.activeRoomId === 'ci-logs' && state.teamTab === 'chat';
+    const shouldShow = state.teamApprovalState === 'pending' && !isViewingTarget;
+    $('#floatingApprovalPill').hidden = !shouldShow;
+  }
+  function resolveTeamApproval(nextState) {
+    state.teamApprovalState = nextState;
+    const u2 = state.dagUnits.find((u) => u.id === 'u2');
+    const u3 = state.dagUnits.find((u) => u.id === 'u3');
+    if (nextState === 'approved') {
+      if (u2) { u2.status = 'done'; u2.col = 'ready'; u2.leaseOwner = 'đã giải phóng'; u2.logs.push('[04:06] đã áp dụng bản vá ci.yml'); }
+      if (u3) { u3.status = 'doing'; u3.col = 'review'; u3.leaseOwner = 'đang giữ (read)'; u3.logs.push('[04:06] đã mở khóa sau khi u2 hoàn tất'); }
+      toast('Đã cho phép · opencode tiếp tục.');
+    } else if (nextState === 'denied') {
+      if (u2) { u2.status = 'blocked'; u2.col = 'need'; u2.leaseOwner = 'từ chối'; u2.logs.push('[04:06] bạn đã từ chối bản vá'); }
+      toast('Đã từ chối bản vá ci.yml.');
+    }
+    saveState();
+    renderAll();
+  }
+
+  /* ── Render Header ── */
+  function renderHeader() {
+    const badge = $('#hdrModeBadge');
+    const title = $('#hdrTitle');
+    if (state.mode === 'solo') {
+      badge.textContent = 'SOLO';
+      badge.style.color = 'var(--native)';
+      const sess = getCurSess();
+      title.textContent = sess ? sess.title : 'Phiên mới';
+    } else if (state.mode === 'team') {
+      badge.textContent = 'TEAM';
+      badge.style.color = 'var(--opencode)';
+      title.textContent = (state.rooms[state.activeRoomId] || {}).name || '#ci-logs';
+    } else {
+      badge.textContent = 'CÀI ĐẶT';
+      badge.style.color = 'var(--dim)';
+      title.textContent = 'Cấu hình hệ thống';
+    }
+    $('#modelBtnLabel').textContent = getCurModel().model;
+  }
+
+  /* ── Render Sidebar ── */
+  function renderSidebar() {
+    $$('.mode-seg').forEach((b) => {
+      const on = b.dataset.setMode === (state.mode === 'settings' ? state.prevMode : state.mode);
+      b.style.background = on ? 'var(--accent)' : 'transparent';
+      b.style.color = on ? '#fff' : 'var(--dim)';
+    });
+
+    const body = $('#sidebarBody');
+    if (state.mode !== 'team') {
+      const wsHtml = Object.keys(state.workspaces).map((wsKey) => {
+        const isOpen = !!state.wsOpen[wsKey];
+        const sessions = state.sessions[wsKey] || [];
+        return `
+          <div class="rounded-lg">
+            <div class="flex items-center gap-1 px-1.5 py-1 rounded-lg" style="color:var(--dim)">
+              <button data-ws-toggle="${wsKey}" class="flex items-center gap-1.5 flex-1 min-w-0 text-left text-[12.5px] font-semibold hover:opacity-100">
+                <svg class="ic ic-xs transition-transform ${isOpen ? 'rotate-90' : ''}"><use href="#i-chev"/></svg>
+                <svg class="ic ic-s" style="color:var(--native)"><use href="${isOpen ? '#i-folder-open' : '#i-folder'}"/></svg>
+                <span class="truncate">${esc(wsKey)}</span>
+              </button>
+              <button data-ws-new-sess="${wsKey}" class="h-6 w-6 rounded grid place-items-center hover:bg-white/10" title="Phiên mới trong ${wsKey}">
+                <svg class="ic ic-xs"><use href="#i-plus"/></svg>
+              </button>
+            </div>
+            ${isOpen ? `<div class="pl-4 mt-0.5 space-y-0.5">
+              ${sessions.map((s) => {
+                const active = state.mode === 'solo' && state.activeWorkspaceId === wsKey && state.activeSessionId === s.id;
+                return `<button data-pick-sess="${wsKey}:${s.id}" class="w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] flex items-center gap-2 transition-colors" style="background:${active ? 'var(--accent-soft)' : 'transparent'};color:${active ? 'var(--ink)' : 'var(--dim)'};font-weight:${active ? '600' : '400'}">
+                  ${s.forked ? `<svg class="ic ic-xs flex-none" style="color:var(--opencode)"><use href="#i-branch"/></svg>` : `<span class="h-1.5 w-1.5 rounded-full flex-none" style="background:${active ? 'var(--accent)' : 'var(--faint)'}"></span>`}
+                  <span class="truncate">${esc(s.title)}</span>
+                </button>`;
+              }).join('')}
+            </div>` : ''}
+          </div>`;
+      }).join('');
+
+      body.innerHTML = `
+        <div class="flex items-center justify-between px-2 mb-1">
+          <span class="text-[11px] font-semibold uppercase tracking-wider" style="color:var(--faint)">Workspaces</span>
+          <button id="addWsBtn" class="text-[11.5px] font-medium hover:underline" style="color:var(--accent)">+ Workspace</button>
+        </div>
+        <div class="space-y-1">${wsHtml}</div>`;
+
+      $$('[data-ws-toggle]', body).forEach((b) => { b.onclick = () => { state.wsOpen[b.dataset.wsToggle] = !state.wsOpen[b.dataset.wsToggle]; saveState(); renderSidebar(); }; });
+      $$('[data-ws-new-sess]', body).forEach((b) => {
+        b.onclick = () => {
+          const ws = b.dataset.wsNewSess;
+          const id = `s-${Date.now()}`;
+          state.sessions[ws].unshift({ id, title: 'Phiên mới', empty: true, ctxPct: 4, msgs: [] });
+          state.activeWorkspaceId = ws;
+          state.activeSessionId = id;
+          state.wsOpen[ws] = true;
+          state.activeFilePath = Object.keys(state.workspaces[ws].files)[0];
+          state.openFileTabs = [state.activeFilePath];
+          setMode('solo');
+        };
+      });
+      $$('[data-pick-sess]', body).forEach((b) => {
+        b.onclick = () => {
+          const [ws, sid] = b.dataset.pickSess.split(':');
+          state.activeWorkspaceId = ws;
+          state.activeSessionId = sid;
+          if (!state.workspaces[ws].files[state.activeFilePath]) {
+            state.activeFilePath = Object.keys(state.workspaces[ws].files)[0];
+            state.openFileTabs = [state.activeFilePath];
+          }
+          setMode('solo');
+        };
+      });
+      $('#addWsBtn').onclick = openAddWorkspaceModal;
+    } else {
+      const roomsHtml = Object.values(state.rooms).map((r) => {
+        const active = state.activeRoomId === r.id;
+        return `<button data-pick-room="${esc(r.id)}" class="w-full text-left px-2.5 py-1.5 rounded-lg text-[13px] mono flex items-center gap-2 transition-colors" style="background:${active ? 'var(--accent-soft)' : 'transparent'};color:${active ? 'var(--ink)' : 'var(--dim)'};font-weight:${active ? '600' : '400'}">
+          <span class="truncate">${esc(r.name)}</span>
+          ${r.id === 'ci-logs' && state.teamApprovalState === 'pending' ? `<span class="ml-auto h-2 w-2 rounded-full" style="background:var(--pending)"></span>` : ''}
+        </button>`;
+      }).join('');
+
+      const empsHtml = EMPLOYEES.map((e) => `
+        <button data-emp="${e.key}" class="w-full text-left px-2 py-1.5 rounded-lg flex items-center gap-2.5 transition-colors hover:bg-white/5">
+          <span class="relative w-7 h-7 rounded-lg mono text-[11px] font-semibold grid place-items-center border flex-none" style="color:var(--${e.c});border-color:var(--line2);background:var(--surface2)">
+            ${e.mono}
+            <span class="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border" style="border-color:var(--surface);background:${e.online ? 'var(--ok)' : 'var(--faint)'}"></span>
+          </span>
+          <div class="min-w-0">
+            <div class="text-[12.5px] font-medium truncate leading-tight">${esc(e.name)}</div>
+            <div class="text-[11px] truncate leading-tight" style="color:var(--faint)">${esc(e.role)}</div>
+          </div>
+        </button>`).join('');
+
+      body.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between px-2 mb-1">
+            <span class="text-[11px] font-semibold uppercase tracking-wider" style="color:var(--faint)">Phòng</span>
+            <button id="addRoomBtn" class="text-[11.5px] font-medium hover:underline" style="color:var(--accent)">+ Phòng mới</button>
+          </div>
+          <div class="space-y-0.5">${roomsHtml}</div>
+        </div>
+        <div class="pt-2 border-t" style="border-color:var(--line)">
+          <div class="px-2 mb-1 text-[11px] font-semibold uppercase tracking-wider" style="color:var(--faint)">Đồng nghiệp</div>
+          <div class="space-y-0.5">${empsHtml}</div>
+        </div>`;
+
+      $$('[data-pick-room]', body).forEach((b) => { b.onclick = () => { state.activeRoomId = b.dataset.pickRoom; saveState(); renderAll(); }; });
+      $('#addRoomBtn').onclick = () => {
+        const id = `phong-${++state.roomSeq}`;
+        state.rooms[id] = { id, name: `#${id}`, empty: true, replayStep: 0, messages: [] };
+        state.activeRoomId = id;
+        setTeamTab('chat');
+      };
+      $$('[data-emp]', body).forEach((b) => { b.onclick = (ev) => showEmpPopover(b.dataset.emp, ev.currentTarget); });
+    }
+  }
+
+  function openAddWorkspaceModal() {
+    openModal(`
+      <h3 class="text-[15.5px] font-semibold mb-1">Thêm workspace mới</h3>
+      <p class="text-[12.5px] mb-3" style="color:var(--dim)">Tạo workspace cục bộ mới được bảo vệ bởi workspace jail.</p>
+      <input id="wsNameInput" placeholder="vd: lab-rust" class="w-full h-9 px-3 rounded-lg border text-[13.5px] outline-none mb-4" style="border-color:var(--line);background:var(--surface2);color:var(--ink)" />
+      <div class="flex justify-end gap-2">
+        <button data-close-modal class="h-8 px-3 rounded-lg border text-[12.5px]" style="border-color:var(--line);color:var(--dim)">Hủy</button>
+        <button id="confirmAddWs" class="h-8 px-3.5 rounded-lg text-[12.5px] font-medium text-white" style="background:var(--accent)">Tạo workspace</button>
+      </div>
+    `);
+    $('#wsNameInput').focus();
+    $('#confirmAddWs').onclick = () => {
+      const name = $('#wsNameInput').value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '-') || `demo-${Object.keys(state.workspaces).length + 1}`;
+      if (state.workspaces[name]) return toast('Tên workspace đã tồn tại.');
+      state.workspaces[name] = {
+        name, branch: 'main', ignored: '.git/, target/, node_modules/',
+        files: { 'README.md': { status: 'U', content: `# ${name}\n\nWorkspace mới được thêm trong phiên.` } },
+      };
+      state.sessions[name] = [{ id: `${name}-1`, title: 'Phiên mới', empty: true, ctxPct: 4, msgs: [] }];
+      state.wsOpen[name] = true;
+      closeModal();
+      saveState();
+      renderSidebar();
+      toast(`Đã thêm workspace ${name}.`);
+    };
+  }
+
+  function showEmpPopover(key, anchor) {
+    const e = EMPLOYEES.find((x) => x.key === key);
+    if (!e) return;
+    const pop = $('#empPopover');
+    const r = anchor.getBoundingClientRect();
+    pop.innerHTML = `
+      <div class="flex items-center justify-between mb-2">
+        <div class="font-semibold text-[13.5px]">${esc(e.name)}</div>
+        <span class="text-[11px] px-1.5 py-0.5 rounded" style="background:var(--surface2);color:${e.online ? 'var(--ok)' : 'var(--faint)'}">${e.online ? 'trực tuyến' : 'ngoại tuyến'}</span>
+      </div>
+      <div class="text-[12px] mb-2" style="color:var(--dim)">${esc(e.note)}</div>
+      <div class="pt-2 border-t text-[11.5px] flex justify-between" style="border-color:var(--line)">
+        <span style="color:var(--faint)">Lease</span>
+        <span class="mono" style="color:var(--ink)">${esc(e.lease)}</span>
+      </div>`;
+    pop.style.left = `${Math.min(r.right + 8, window.innerWidth - 270)}px`;
+    pop.style.top = `${Math.min(r.top, window.innerHeight - 150)}px`;
+    pop.hidden = false;
+  }
+
+  /* ── Context Ring & Breakdown Popover ── */
+  function renderContextRing() {
+    const sess = getCurSess();
+    const pct = sess ? (sess.ctxPct || 4) : 4;
+    const circ = 56.5;
+    const offset = circ - (circ * Math.min(100, pct)) / 100;
+    const arc = $('#ctxRingArc');
+    arc.setAttribute('stroke-dashoffset', String(offset));
+    arc.setAttribute('stroke', pct >= 75 ? 'var(--pending)' : 'var(--accent)');
+    $('#ctxPctLabel').textContent = `${pct}%`;
+
+    const model = getCurModel();
+    const isLocal = !!model.local;
+    const tokUsed = Math.round((pct / 100) * 32000);
+    const estCost = isLocal ? '$0' : `$${((tokUsed / 1000000) * 3.0).toFixed(4)}`;
+    $('#ctxPop').innerHTML = `
+      <div class="flex items-center justify-between mb-2">
+        <span class="font-semibold text-[13px]">Ngữ cảnh phiên</span>
+        <span class="mono text-[11.5px]" style="color:${pct >= 75 ? 'var(--pending)' : 'var(--dim)'}">${pct}%</span>
+      </div>
+      <div class="h-1.5 w-full rounded-full overflow-hidden mb-3" style="background:var(--surface3)">
+        <div class="h-full rounded-full transition-all" style="width:${pct}%;background:${pct >= 75 ? 'var(--pending)' : 'var(--accent)'}"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mb-3 text-[11.5px]">
+        <div class="rounded-lg border p-2" style="background:var(--surface2);border-color:var(--line)">
+          <div style="color:var(--faint)">Tốc độ</div>
+          <div class="mono font-medium mt-0.5">${isLocal ? '42 tok/s' : '68 tok/s'}</div>
+        </div>
+        <div class="rounded-lg border p-2" style="background:var(--surface2);border-color:var(--line)">
+          <div style="color:var(--faint)">Token vào / ra</div>
+          <div class="mono font-medium mt-0.5">${(tokUsed / 1000).toFixed(1)}k / ${(tokUsed * 0.14 / 1000).toFixed(1)}k</div>
+        </div>
+        <div class="rounded-lg border p-2" style="background:var(--surface2);border-color:var(--line)">
+          <div style="color:var(--faint)">Thời gian chạy</div>
+          <div class="mono font-medium mt-0.5">${pct > 10 ? '18,4 giây' : '0,0 giây'}</div>
+        </div>
+        <div class="rounded-lg border p-2" style="background:var(--surface2);border-color:var(--line)">
+          <div style="color:var(--faint)">Chi phí ước tính</div>
+          <div class="mono font-medium mt-0.5" style="color:${isLocal ? 'var(--ok)' : 'var(--ink)'}">${estCost}</div>
+        </div>
+      </div>
+      ${pct >= 75 ? `<div class="text-[11.5px] mb-2 px-2 py-1.5 rounded-lg" style="background:rgba(245,158,11,0.12);color:var(--pending)">Ngữ cảnh cao · nên nén phiên mới</div>` : ''}
+      <button id="compactSessionBtn" class="w-full h-8 rounded-lg border text-[12px] font-medium transition-colors" style="border-color:${pct >= 75 ? 'var(--pending)' : 'var(--line)'};background:${pct >= 75 ? 'rgba(245,158,11,0.14)' : 'var(--surface2)'};color:var(--ink)">Tóm tắt sang phiên mới</button>
+    `;
+    $('#compactSessionBtn').onclick = () => { $('#ctxPop').hidden = true; compactCurrentSession(); };
+  }
+
+  function compactCurrentSession() {
+    const ws = state.activeWorkspaceId;
+    const oldSess = getCurSess();
+    const id = `s-cmp-${Date.now()}`;
+    state.sessions[ws].unshift({
+      id,
+      title: `Tóm tắt · ${oldSess ? oldSess.title : 'Phiên cũ'}`,
+      empty: false,
+      ctxPct: 6,
+      msgs: [{
+        who: 'bot',
+        text: `**Đã nén ngữ cảnh từ phiên trước** (giảm xuống ~6%):\n- Mục tiêu: thu gọn đường dẫn artifact CI trong \`.github/workflows/ci.yml\` từ \`xtask/out/\` sang \`xtask/out/verify-*/*.log\`.\n- Trạng thái: sẵn sàng cho bước kiểm tra tiếp theo.`
+      }],
+    });
+    state.activeSessionId = id;
+    saveState();
+    setMode('solo');
+    toast('Đã tóm tắt ngữ cảnh sang phiên mới (~6%).');
+  }
+
+  function forkCurrentSession() {
+    const ws = state.activeWorkspaceId;
+    const oldSess = getCurSess();
+    const id = `s-fork-${Date.now()}`;
+    state.sessions[ws].unshift({
+      id,
+      title: `Nhánh · ci-logs (ck-2)`,
+      empty: false,
+      forked: true,
+      ctxPct: oldSess ? oldSess.ctxPct : 40,
+      msgs: [{
+        who: 'bot',
+        text: `Đã rẽ nhánh từ checkpoint \`ck-2\` của phiên **${oldSess ? oldSess.title : 'cũ'}**. Lịch sử gốc được giữ nguyên.`
+      }, ...(oldSess ? JSON.parse(JSON.stringify(oldSess.msgs)) : [])],
+    });
+    state.activeSessionId = id;
+    saveState();
+    setMode('solo');
+    toast('Đã tạo nhánh mới từ checkpoint ck-2.');
+  }
+
+  /* ── Render Composer Chips & Queue Bar ── */
+  function renderComposerChips(target) {
+    const strip = target === 'solo' ? $('#soloChipsStrip') : $('#teamChipsStrip');
+    const files = target === 'solo' ? ui.soloFiles : ui.teamFiles;
+    const imgs = target === 'solo' ? ui.soloImages : ui.teamImages;
+    const cRefs = target === 'solo' ? ui.soloCommentRefs : [];
+
+    const items = [
+      ...files.map((f, i) => `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border mono text-[11.5px]" style="background:var(--surface2);border-color:var(--line)">
+        <svg class="ic ic-xs" style="color:var(--accent)"><use href="#i-file"/></svg>${esc(f)}
+        <button type="button" data-rm-file="${target}:${i}" class="hover:text-red-400">×</button>
+      </span>`),
+      ...cRefs.map((c, i) => `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11.5px]" style="background:rgba(245,158,11,0.12);border-color:var(--pending);color:var(--ink)">
+        <svg class="ic ic-xs" style="color:var(--pending)"><use href="#i-comment"/></svg>${esc(c.summary)}
+        <button type="button" data-rm-cref="${i}" class="hover:text-red-400">×</button>
+      </span>`),
+      ...imgs.map((img, i) => `<span class="inline-flex items-center gap-1.5 pr-2 pl-1 py-0.5 rounded-lg border text-[11.5px]" style="background:var(--surface2);border-color:var(--line)">
+        <button type="button" data-preview-img="${target}:${i}" class="w-6 h-6 rounded overflow-hidden flex-none border" style="border-color:var(--line)">
+          <img src="${img.dataUrl}" alt="${esc(img.name)}" class="w-full h-full object-cover" />
+        </button>
+        <span class="max-w-[120px] truncate">${esc(img.name)}</span>
+        <span class="mono text-[10px]" style="color:var(--faint)">${fmtBytes(img.size)}</span>
+        <button type="button" data-rm-img="${target}:${i}" class="hover:text-red-400">×</button>
+      </span>`),
+    ];
+    strip.hidden = items.length === 0;
+    strip.innerHTML = items.join('');
+  }
+
+  function renderQueueBar() {
+    const bar = $('#soloQueueBar');
+    bar.hidden = ui.queue.length === 0;
+    bar.innerHTML = ui.queue.map((q, i) => `
+      <div class="rounded-xl border px-3 py-1.5 flex items-center gap-2 text-[12px]" style="background:var(--surface);border-color:var(--line)">
+        <span class="mono text-[10.5px] px-1.5 py-0.5 rounded" style="background:var(--surface2);color:var(--faint)">#${i + 1}</span>
+        <span class="truncate flex-1" style="color:var(--dim)">${esc(q)}</span>
+        <button type="button" data-steer-queued="${i}" class="text-[11.5px] font-medium hover:underline" style="color:var(--pending)">Lái hướng ngay</button>
+        <button type="button" data-rm-queued="${i}" class="text-[13px] px-1" style="color:var(--faint)">×</button>
+      </div>`).join('');
+    $$('[data-steer-queued]', bar).forEach((b) => {
+      b.onclick = () => {
+        const idx = +b.dataset.steerQueued;
+        const [txt] = ui.queue.splice(idx, 1);
+        injectSteer(txt);
+      };
+    });
+    $$('[data-rm-queued]', bar).forEach((b) => {
+      b.onclick = () => { ui.queue.splice(+b.dataset.rmQueued, 1); renderQueueBar(); };
+    });
+  }
+
+  function updateRunControls() {
+    const hasTxt = !!$('#soloInput').value.trim();
+    $('#soloSendIcon').innerHTML = ui.running ? '<use href="#i-stop"/>' : '<use href="#i-up"/>';
+    $('#soloRunActions').hidden = !(ui.running && hasTxt);
+  }
+
+  /* ── Render Solo Stream ── */
+  function renderSolo() {
+    const pane = $('#pane-solo');
+    const sess = getCurSess();
+    const isEmpty = !sess || (sess.empty && sess.msgs.length === 0 && !ui.running);
+
+    pane.classList.toggle('is-centered', isEmpty);
+    $('#soloScrollWrap').hidden = isEmpty;
+    $('#soloEmptyHero').hidden = !isEmpty;
+    $('#soloQuickChips').hidden = !isEmpty;
+    $('#emptyWsLabel').textContent = state.activeWorkspaceId;
+
+    const permMap = { ask: 'Hỏi trước', scope: 'Trong phạm vi', full: 'Toàn quyền' };
+    $('#soloPermLabel').textContent = permMap[state.approvalMode];
+    renderContextRing();
+    renderComposerChips('solo');
+    renderQueueBar();
+    updateRunControls();
+
+    if (isEmpty) return;
+
+    const stream = $('#soloStream');
+    const stageLabels = [
+      'Đang đọc cấu trúc workspace…',
+      'Đang phân tích phụ thuộc & diff…',
+      'Đang tổng hợp câu trả lời tiếng Việt…',
+    ];
+    let baseHtml = '';
+
+    if (sess.id === 's-ci') {
+      const ciState = sess.ciState || 'applied';
+      const isPending = ciState === 'pending';
+      const isApplied = ciState === 'applied';
+      baseHtml = `
+        <div class="flex justify-end">
+          <div class="max-w-[82%] rounded-2xl border px-4 py-2.5" style="background:var(--surface2);border-color:var(--line)">
+            Mỗi lần CI đỏ là nó tải lên cả trăm MB chỉ để giữ vài file log. Thu gọn giúp mình bước <button type="button" class="file-link" data-open-file=".github/workflows/ci.yml">.github/workflows/ci.yml</button> nhé.
+          </div>
+        </div>
+
+        <div class="rounded-xl border overflow-hidden" style="background:var(--surface);border-color:var(--line)">
+          <button id="ciStepsBtn" class="w-full px-3.5 py-2 flex items-center gap-2 text-[12.5px]" style="color:var(--dim)">
+            <svg class="ic ic-xs transition-transform ${ui.ciStepsOpen ? 'rotate-90' : ''}"><use href="#i-chev"/></svg>
+            <span>Đã đọc 1 tệp · tìm 1 lần · đo 1 lệnh</span>
+            <span class="ml-auto mono text-[11px]" style="color:var(--ok)">xong</span>
+          </button>
+          <div class="acc-grid ${ui.ciStepsOpen ? 'is-open' : ''}" ${ui.ciStepsOpen ? '' : 'inert'}>
+            <div class="acc-inner">
+              <div class="px-3.5 py-2.5 border-t mono text-[12px] space-y-1" style="border-color:var(--line);color:var(--dim)">
+                <div><span style="color:var(--native)">read_file</span> .github/workflows/ci.yml (dòng 72–79)</div>
+                <div><span style="color:var(--native)">search</span> "xtask/out" trong xtask/src</div>
+                <div><span style="color:var(--native)">measure</span> 588 MB thư mục · 18 file .log = 36.8 KB</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl border overflow-hidden ${isPending ? 'card-pending-bar' : ''}" style="background:var(--surface);border-color:var(--line)">
+          <div class="px-3.5 py-2.5 flex items-center gap-2.5 flex-wrap">
+            <button id="ciDiffBtn" class="flex items-center gap-2 text-[13px] font-medium text-left flex-1 min-w-0">
+              <svg class="ic ic-xs transition-transform ${(ui.ciDiffOpen || isPending) ? 'rotate-90' : ''}"><use href="#i-chev"/></svg>
+              <span style="color:${isApplied ? 'var(--ok)' : isPending ? 'var(--pending)' : 'var(--danger)'}">${isApplied ? '✓ Đã sửa' : isPending ? 'Chờ duyệt sửa' : 'Đã từ chối sửa'}</span>
+              <span class="mono truncate text-[12.5px]">.github/workflows/ci.yml</span>
+              <span class="mono text-[11px] px-2 py-0.5 rounded-full flex-none" style="background:var(--surface2);color:var(--dim)">Sửa 1 dòng · <span style="color:var(--ok)">+1</span> <span style="color:var(--danger)">−1</span></span>
+            </button>
+            ${isApplied ? `
+              <button id="ciForkBtn" class="h-7 px-2.5 rounded-lg border text-[12px] flex items-center gap-1" style="border-color:var(--line);background:var(--surface2);color:var(--dim)"><svg class="ic ic-xs"><use href="#i-branch"/></svg>Rẽ nhánh</button>
+              <button id="ciUndoBtn" class="h-7 px-2.5 rounded-lg border text-[12px] flex items-center gap-1" style="border-color:var(--line);background:var(--surface2);color:var(--dim)"><svg class="ic ic-xs"><use href="#i-undo"/></svg>Khôi phục (ck-2)</button>
+            ` : ''}
+          </div>
+
+          <div class="acc-grid ${(ui.ciDiffOpen || isPending) ? 'is-open' : ''}" ${(ui.ciDiffOpen || isPending) ? '' : 'inert'}>
+            <div class="acc-inner">
+              <div class="border-t overflow-x-auto py-1.5 mono" style="border-color:var(--line);background:var(--surface2)">
+                ${CI_DIFF_LINES.map((l) => `<div class="cline ${l.k === '+' ? 'add' : l.k === '-' ? 'del' : ''}"><span class="cln-btn">${l.n}</span><span class="csym">${l.k === ' ' ? '' : l.k}</span><span>${hl(l.t, 'yml')}</span></div>`).join('')}
+              </div>
+
+              <div class="acc-grid ${ui.ciTechOpen ? 'is-open' : ''}" ${ui.ciTechOpen ? '' : 'inert'}>
+                <div class="acc-inner">
+                  <div class="px-3.5 py-2.5 border-t grid sm:grid-cols-2 gap-1.5 mono text-[11.5px]" style="border-color:var(--line);background:var(--bg);color:var(--dim)">
+                    <div>card_id: card-ci-1</div>
+                    <div>lease: lease-ci-1 (write)</div>
+                    <div>jail: workspace jail</div>
+                    <div>egress: local-only</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="px-3.5 py-2 border-t flex items-center justify-between gap-3 flex-wrap" style="border-color:var(--line)">
+                <div class="flex items-center gap-2">
+                  <button id="ciTechBtn" class="text-[12px] font-medium" style="color:var(--dim)">Chi tiết kỹ thuật ${ui.ciTechOpen ? '▴' : '▾'}</button>
+                  <button id="ciCopyPatchBtn" class="h-7 px-2 rounded-md border text-[11.5px]" style="border-color:var(--line);background:var(--surface2);color:var(--dim)">Copy patch</button>
+                </div>
+                ${isPending ? `<div class="flex items-center gap-2">
+                  <button id="ciDenyBtn" class="h-7 px-3 rounded-lg border text-[12px] font-medium" style="border-color:var(--line);color:var(--dim)">Từ chối</button>
+                  <button id="ciAllowBtn" class="h-7 px-3.5 rounded-lg text-[12px] font-medium text-white" style="background:var(--accent)">Cho phép</button>
+                </div>` : `<span class="mono text-[11.5px]" style="color:${isApplied ? 'var(--ok)' : 'var(--danger)'}">${isApplied ? 'ck-2 đã ghi nhận' : 'đã hủy bản vá'}</span>`}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p style="color:var(--ink)">
+          Đã thu gọn đường dẫn artifact trong <button type="button" class="file-link" data-open-file=".github/workflows/ci.yml">.github/workflows/ci.yml</button> từ <code class="mono text-[12.5px]">xtask/out/</code> thành <code class="mono text-[12.5px]">xtask/out/verify-*/*.log</code>, giảm dung lượng tải lên từ <strong>~588 MB</strong> xuống khoảng <strong>~37 KB</strong>.
+        </p>
+      `;
+    }
+
+    const msgsHtml = sess.msgs.map((m) => m.who === 'user'
+      ? `<div class="flex justify-end reveal"><div class="max-w-[82%] rounded-2xl border px-4 py-2.5 whitespace-pre-wrap" style="background:var(--surface2);border-color:var(--line)">${fmtText(m.text)}</div></div>`
+      : `<div class="reveal whitespace-pre-wrap" style="color:var(--ink)">${fmtText(m.text)}</div>`).join('');
+
+    const runningHtml = ui.running ? `
+      <div class="rounded-xl border px-4 py-3 space-y-2 reveal" style="background:var(--surface);border-color:var(--line)">
+        <div class="flex items-center gap-2.5 text-[13.5px]">
+          <span class="h-2 w-2 rounded-full" style="background:var(--accent)"></span>
+          <span class="shimmer font-medium">${stageLabels[ui.runStage] || stageLabels[0]}</span>
+          <span class="ml-auto mono text-[11px]" style="color:var(--faint)">bước ${ui.runStage + 1}/3</span>
+        </div>
+        ${ui.runSteers.map((s) => `<div class="text-[12px] px-2.5 py-1 rounded-lg border inline-flex items-center gap-1.5 mr-1.5" style="background:rgba(245,158,11,0.12);border-color:var(--pending);color:var(--ink)"><strong>Lái hướng:</strong> ${esc(s)}</div>`).join('')}
+      </div>` : '';
+
+    stream.innerHTML = baseHtml + msgsHtml + runningHtml;
+
+    if ($('#ciStepsBtn')) {
+      $('#ciStepsBtn').onclick = () => { ui.ciStepsOpen = !ui.ciStepsOpen; renderSolo(); };
+      $('#ciDiffBtn').onclick = () => { ui.ciDiffOpen = !ui.ciDiffOpen; renderSolo(); };
+      $('#ciTechBtn').onclick = () => { ui.ciTechOpen = !ui.ciTechOpen; renderSolo(); };
+      const cp = $('#ciCopyPatchBtn'); if (cp) cp.onclick = async () => { await copyText('- path: xtask/out/\n+ path: xtask/out/verify-*/*.log'); toast('Đã sao chép patch.'); };
+      const fork = $('#ciForkBtn'); if (fork) fork.onclick = forkCurrentSession;
+      const undo = $('#ciUndoBtn'); if (undo) undo.onclick = () => { sess.ciState = 'pending'; ui.ciDiffOpen = true; saveState(); toast('Đã khôi phục bản vá (ck-2).'); renderSolo(); };
+      const deny = $('#ciDenyBtn'); if (deny) deny.onclick = () => { sess.ciState = 'denied'; ui.ciDiffOpen = false; saveState(); renderSolo(); };
+      const allow = $('#ciAllowBtn'); if (allow) allow.onclick = () => { sess.ciState = 'applied'; ui.ciDiffOpen = false; saveState(); toast('Đã áp dụng bản vá ci.yml.'); renderSolo(); };
+    }
+  }
+
+  /* ── Render Team Mode ── */
+  function renderTeam() {
+    const room = state.rooms[state.activeRoomId];
+    $('#teamRoomName').textContent = room.name;
+    $('#replayStepBadge').textContent = `${room.replayStep}/5`;
+    $('#teamPendingHint').textContent = state.teamApprovalState === 'pending' && room.id === 'ci-logs' ? '● 1 thẻ chờ duyệt' : '';
+
+    $$('.team-tab-btn').forEach((b) => {
+      const on = b.dataset.setTab === state.teamTab;
+      b.style.background = on ? 'var(--surface)' : 'transparent';
+      b.style.color = on ? 'var(--ink)' : 'var(--dim)';
+      b.style.boxShadow = on ? '0 1px 2px rgba(0,0,0,0.12)' : 'none';
+    });
+
+    if (state.teamTab === 'chat') {
+      const chatPane = $('#team-tab-chat');
+      chatPane.classList.toggle('is-centered', room.empty);
+      $('#teamScrollWrap').hidden = room.empty;
+      $('#teamEmptyHero').hidden = !room.empty;
+      $('#teamEmptyTitle').textContent = room.name;
+      renderComposerChips('team');
+      if (!room.empty) {
+        $('#teamStream').innerHTML = room.messages.map((m) => {
+          const e = EMPLOYEES.find((x) => x.key === m.who) || { mono: 'BẠ', name: 'Bạn', role: 'operator', c: 'accent' };
+          const st = state.teamApprovalState;
+          return `<div class="flex gap-3 reveal">
+            <span class="w-8 h-8 rounded-lg mono text-[11px] font-semibold grid place-items-center border flex-none" style="color:var(--${e.c});border-color:var(--line2);background:var(--surface2)">${e.mono}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-baseline gap-2">
+                <span class="font-semibold text-[13.5px]" style="color:var(--${e.c})">${esc(e.name)}</span>
+                <span class="text-[11.5px]" style="color:var(--faint)">${esc(e.role)}</span>
+                <span class="mono text-[11px]" style="color:var(--faint)">${esc(m.at)}</span>
+              </div>
+              <div class="mt-0.5">${fmtText(m.text)}</div>
+              ${m.card ? `<div class="mt-2.5 rounded-xl border ${st === 'pending' ? 'card-pending-bar' : ''} p-3.5 max-w-[560px]" style="background:var(--surface);border-color:var(--line)">
+                <div class="flex items-center justify-between gap-2 text-[13px] font-medium mb-1">
+                  <span>u2 · Sửa upload log CI</span>
+                  <span class="mono text-[11px]" style="color:${st === 'approved' ? 'var(--ok)' : st === 'denied' ? 'var(--danger)' : 'var(--pending)'}">${st === 'approved' ? 'đã cho phép' : st === 'denied' ? 'đã từ chối' : 'chờ duyệt · write'}</span>
+                </div>
+                <div class="mono text-[12px] mb-2.5" style="color:var(--dim)">.github/workflows/ci.yml <span class="ml-1 px-1.5 py-0.5 rounded-full text-[10.5px]" style="background:var(--surface2)">Sửa 1 dòng · <span style="color:var(--ok)">+1</span> <span style="color:var(--danger)">−1</span></span></div>
+                ${st === 'pending' ? `<div class="flex items-center justify-end gap-2 pt-2 border-t" style="border-color:var(--line)">
+                  <button data-team-deny class="h-7 px-3 rounded-lg border text-[12px] font-medium" style="border-color:var(--line);color:var(--dim)">Từ chối</button>
+                  <button data-team-allow class="h-7 px-3.5 rounded-lg text-[12px] font-medium text-white" style="background:var(--accent)">Cho phép</button>
+                </div>` : ''}
+              </div>` : ''}
+            </div>
+          </div>`;
+        }).join('');
+        const da = $('[data-team-allow]'); if (da) da.onclick = () => resolveTeamApproval('approved');
+        const dd = $('[data-team-deny]');  if (dd) dd.onclick = () => resolveTeamApproval('denied');
+      }
+    } else if (state.teamTab === 'board') {
+      const cols = [
+        { k: 'doing',  t: 'Đang làm',     c: 'accent' },
+        { k: 'need',   t: 'Chờ bạn',      c: 'pending' },
+        { k: 'review', t: 'Đang soát',    c: 'opencode' },
+        { k: 'ready',  t: 'Sẵn sàng gộp', c: 'ok' },
+      ];
+      $('#kanbanBoard').innerHTML = cols.map((col) => {
+        const items = state.dagUnits.filter((u) => u.col === col.k);
+        return `<div class="rounded-xl border p-3 space-y-2.5 min-h-[180px]" style="background:var(--surface);border-color:var(--line)">
+          <div class="flex items-center gap-2 text-[12.5px] font-semibold">
+            <span class="w-2 h-2 rounded-full" style="background:var(--${col.c})"></span>
+            <span>${col.t}</span>
+            <span class="ml-auto mono text-[11px]" style="color:var(--faint)">${items.length}</span>
+          </div>
+          ${items.map((u) => `<button data-inspect-unit="${u.id}" class="w-full text-left rounded-lg border p-2.5 transition-colors hover:border-blue-400" style="background:var(--surface2);border-color:var(--line)">
+            <div class="flex justify-between mono text-[11px] mb-1"><span class="font-semibold">${u.id}</span><span style="color:var(--faint)">${u.status}</span></div>
+            <div class="text-[12.5px]">${esc(u.title)}</div>
+            <div class="text-[11px] mt-1.5" style="color:var(--dim)">@${u.cli}</div>
+          </button>`).join('') || `<div class="text-[12px] py-6 text-center" style="color:var(--faint)">Trống</div>`}
+        </div>`;
+      }).join('');
+      $$('[data-inspect-unit]', $('#kanbanBoard')).forEach((b) => { b.onclick = () => { state.selectedUnitId = b.dataset.inspectUnit; openDrawer('lease'); }; });
+    } else if (state.teamTab === 'dag') {
+      const stage = $('#dagStage');
+      stage.innerHTML = `
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 900 220" preserveAspectRatio="none">
+          <path d="M 235 110 C 300 110, 310 110, 360 110" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 5" class="dash-flow"/>
+          <path d="M 555 110 C 600 110, 610 65, 660 65" fill="none" stroke="var(--opencode)" stroke-width="2" stroke-dasharray="5 5" class="dash-flow"/>
+          <path d="M 555 110 C 600 110, 610 155, 660 155" fill="none" stroke="var(--ok)" stroke-width="2" stroke-dasharray="5 5" class="dash-flow"/>
+        </svg>
+        <div class="relative grid grid-cols-3 gap-10 min-w-[740px] items-center">
+          <div><div class="text-[11px] uppercase tracking-wider font-semibold mb-2" style="color:var(--faint)">Wave 1</div>${dagNodeHtml('u1')}</div>
+          <div><div class="text-[11px] uppercase tracking-wider font-semibold mb-2" style="color:var(--faint)">Wave 2</div>${dagNodeHtml('u2')}</div>
+          <div class="space-y-4"><div class="text-[11px] uppercase tracking-wider font-semibold mb-1" style="color:var(--faint)">Wave 3</div>${dagNodeHtml('u3')}${dagNodeHtml('u4')}</div>
+        </div>`;
+      $$('[data-dag-unit]', stage).forEach((b) => { b.onclick = () => { state.selectedUnitId = b.dataset.dagUnit; saveState(); renderTeam(); }; });
+
+      // Detailed DAG Inspector below stage
+      const u = state.dagUnits.find((x) => x.id === state.selectedUnitId) || state.dagUnits[0];
+      const stCol = u.status === 'done' ? 'var(--ok)' : u.status === 'pending' ? 'var(--pending)' : u.status === 'blocked' ? 'var(--danger)' : 'var(--accent)';
+      $('#dagInspector').innerHTML = `
+        <div class="flex items-start justify-between gap-4 flex-wrap mb-3">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="mono font-bold text-[15px]">${u.id}</span>
+              <span class="text-[14.5px] font-semibold">${esc(u.title)}</span>
+              <span class="mono text-[11px] px-2 py-0.5 rounded-full border" style="border-color:var(--line);color:${stCol}">${u.status}</span>
+            </div>
+            <div class="text-[12.5px]" style="color:var(--dim)">Phụ trách: <span class="mono">@${u.cli}</span> · Lease: <span class="mono" style="color:var(--ink)">${esc(u.leaseOwner)}</span></div>
+          </div>
+          <button id="rerunUnitBtn" class="h-8 px-3 rounded-lg border text-[12px] font-medium flex items-center gap-1.5" style="border-color:var(--line);background:var(--surface2);color:var(--ink)">
+            <svg class="ic ic-xs"><use href="#i-reset"/></svg>Chạy lại đơn vị
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap mb-3">
+          <span class="text-[12px]" style="color:var(--faint)">Phạm vi tệp:</span>
+          ${u.scope.map((p) => `<button type="button" class="file-link" data-open-file="${esc(p)}">${esc(p)}</button>`).join('')}
+        </div>
+        <div class="rounded-xl border p-3 mono text-[12px] space-y-1" style="background:var(--surface2);border-color:var(--line);color:var(--dim)">
+          ${u.logs.map((l) => `<div>${esc(l)}</div>`).join('')}
+        </div>`;
+      $('#rerunUnitBtn').onclick = () => {
+        u.status = 'doing';
+        u.col = 'doing';
+        u.logs.push(`[04:07] chạy lại đơn vị ${u.id}…`);
+        renderTeam();
+        setTimeout(() => {
+          u.status = 'done';
+          u.col = 'ready';
+          u.leaseOwner = 'đã giải phóng';
+          u.logs.push(`[04:07] hoàn tất ${u.id} ✓`);
+          saveState();
+          renderTeam();
+          toast(`Đã chạy lại xong ${u.id}.`);
+        }, 900);
+      };
+    }
+  }
+  function dagNodeHtml(id) {
+    const u = state.dagUnits.find((x) => x.id === id);
+    const active = state.selectedUnitId === id;
+    const stCol = u.status === 'done' ? 'var(--ok)' : u.status === 'pending' ? 'var(--pending)' : u.status === 'blocked' ? 'var(--danger)' : 'var(--accent)';
+    return `<button data-dag-unit="${u.id}" class="w-full text-left rounded-xl border p-3 transition-all" style="background:var(--surface2);border-color:${active ? 'var(--accent)' : 'var(--line)'};box-shadow:${active ? '0 0 0 2px var(--accent-soft)' : 'none'}">
+      <div class="flex items-center justify-between mono text-[11.5px] mb-1"><strong>${u.id}</strong><span style="color:${stCol}">${u.status}</span></div>
+      <div class="text-[12.5px] font-medium mb-1">${esc(u.title)}</div>
+      <div class="text-[11px]" style="color:var(--dim)">@${u.cli}</div>
+    </button>`;
+  }
+
+  /* ── Comments Footer inside Drawer ── */
+  function renderCommentsFooter() {
+    const bar = $('#commentsFooter');
+    const n = state.lineComments.length;
+    bar.hidden = n === 0;
+    if (n === 0) return;
+    bar.innerHTML = `
+      <span class="mono text-[12px] font-medium" style="color:var(--pending)">● ${n} ghi chú dòng</span>
+      <div class="ml-auto flex items-center gap-1.5">
+        <button id="cfListBtn"  class="h-7 px-2.5 rounded-lg border text-[11.5px]" style="border-color:var(--line);background:var(--surface);color:var(--dim)">Xem danh sách</button>
+        <button id="cfClearBtn" class="h-7 px-2.5 rounded-lg border text-[11.5px]" style="border-color:var(--line);color:var(--dim)">Xóa hết</button>
+        <button id="cfSendBtn"  class="h-7 px-2.5 rounded-lg text-[11.5px] font-medium text-white" style="background:var(--accent)">Gửi vào chat</button>
+      </div>`;
+    $('#cfClearBtn').onclick = () => { state.lineComments = []; saveState(); renderDrawer(); toast('Đã xóa mọi ghi chú dòng.'); };
+    $('#cfListBtn').onclick = () => {
+      openModal(`
+        <h3 class="text-[15px] font-semibold mb-3">Danh sách ghi chú dòng (${state.lineComments.length})</h3>
+        <div class="space-y-2 max-h-[280px] overflow-y-auto mb-4">
+          ${state.lineComments.map((c, i) => `<div class="rounded-lg border p-2.5 text-[12.5px]" style="background:var(--surface2);border-color:var(--line)">
+            <div class="flex justify-between mono text-[11px] mb-1"><span>${esc(c.file)}:${c.line}</span><button data-del-lc="${i}" style="color:var(--danger)">×</button></div>
+            <div>${esc(c.text)}</div>
+          </div>`).join('')}
+        </div>
+        <div class="flex justify-end"><button data-close-modal class="h-8 px-3 rounded-lg border text-[12.5px]" style="border-color:var(--line)">Đóng</button></div>
+      `);
+      $$('[data-del-lc]', $('#modalCard')).forEach((b) => {
+        b.onclick = () => { state.lineComments.splice(+b.dataset.delLc, 1); saveState(); closeModal(); renderDrawer(); };
+      });
+    };
+    $('#cfSendBtn').onclick = () => {
+      const summary = `${n} ghi chú: ` + state.lineComments.map((c) => `${c.file.split('/').pop()}:${c.line}`).join(', ');
+      const detail = state.lineComments.map((c) => `> ${c.file}:${c.line} — ${c.text}`).join('\n');
+      ui.soloCommentRefs.push({ id: `cr-${Date.now()}`, summary, detail });
+      state.lineComments = [];
+      saveState();
+      renderDrawer();
+      setMode('solo');
+      $('#soloInput').focus();
+      toast('Đã đính ghi chú dòng vào ô chat.');
+    };
+  }
+
+  /* ── Render Drawer ── */
+  function renderDrawer() {
+    $$('.dtab-btn').forEach((b) => {
+      const on = b.dataset.setDtab === state.drawerTab;
+      b.style.background = on ? 'var(--surface2)' : 'transparent';
+      b.style.color = on ? 'var(--ink)' : 'var(--dim)';
+    });
+    updateDrawerPresetButtons();
+    renderCommentsFooter();
+
+    if (state.drawerTab === 'files') renderFileExplorer();
+    if (state.drawerTab === 'diff')  renderDiffTab();
+    if (state.drawerTab === 'lease') {
+      const u = state.dagUnits.find((x) => x.id === state.selectedUnitId) || state.dagUnits[0];
+      $('#dtab-lease').innerHTML = `
+        <div class="text-[11.5px] uppercase tracking-wider font-semibold mb-2" style="color:var(--faint)">Lease & đơn vị đang chọn</div>
+        <div class="rounded-xl border p-4 space-y-2.5" style="background:var(--surface2);border-color:var(--line)">
+          <div class="flex items-center justify-between"><span class="mono font-semibold text-[14px]">${u.id}</span><span class="mono text-[11px] px-2 py-0.5 rounded border" style="border-color:var(--line);color:var(--accent)">${u.status}</span></div>
+          <div class="text-[13.5px]">${esc(u.title)}</div>
+          <div class="pt-2 border-t text-[12px] mono space-y-1" style="border-color:var(--line);color:var(--dim)">
+            <div>target_cli: ${u.cli}</div>
+            <div>wave: ${u.wave}</div>
+            <div>lease: ${esc(u.leaseOwner)}</div>
+          </div>
+        </div>`;
+    }
+    if (state.drawerTab === 'wire') {
+      $('#dtab-wire').innerHTML = `
+        <div class="text-[12px] mb-3" style="color:var(--dim)">5 khung sự kiện nguyên văn từ <span class="mono">handoff.ndjson</span> (seq 4 là <span class="mono" style="color:var(--danger)">handoff_denied</span>):</div>
+        <div class="space-y-2.5">
+          ${HANDOFF_FRAMES.map((f) => `<div class="rounded-xl border p-3" style="background:var(--surface2);border-color:var(--line)">
+            <div class="flex items-center gap-2 text-[11.5px] mono mb-1.5">
+              <span style="color:var(--faint)">seq ${f.seq}</span>
+              <span class="px-1.5 py-0.5 rounded border" style="border-color:var(--line);color:${f.kind === 'handoff_denied' ? 'var(--danger)' : 'var(--ok)'}">${f.kind}</span>
+            </div>
+            <pre class="mono text-[11px] overflow-x-auto m-0" style="color:var(--dim)">${hl(f.payload, 'json')}</pre>
+          </div>`).join('')}
+        </div>`;
+    }
+    if (state.drawerTab === 'laws') {
+      $('#dtab-laws').innerHTML = `
+        <div class="text-[11.5px] uppercase tracking-wider font-semibold mb-2" style="color:var(--faint)">xtask laws · #4, #5, #7, #13 PASS · #10 & #14 FAIL (gap 18)</div>
+        <div class="rounded-xl border p-3.5 mono text-[12px] space-y-1 overflow-x-auto" style="background:var(--surface2);border-color:var(--line)">
+          ${LAWS_LINES.map((l) => `<div style="color:${l.ok ? 'var(--ok)' : 'var(--danger)'}">${esc(l.t)}</div>`).join('')}
+        </div>
+        <p class="text-[12.5px] mt-3" style="color:var(--dim)">Hai mục đỏ (#10, #14) do lockfile chưa được theo dõi trong git.</p>`;
+    }
+  }
+
+  /* ── Diff Tab (1 cột Unified ↔ 2 cột Side-by-Side + Inline Comments) ── */
+  function commentCardsFor(file, line, source) {
+    const existing = state.lineComments.filter((c) => c.file === file && c.line === line && c.source === source);
+    let html = existing.map((c) => `
+      <div class="mx-3 my-1 rounded-lg border px-3 py-1.5 text-[12px] flex items-start gap-2" style="background:var(--surface);border-color:var(--pending)">
+        <span class="flex-1" style="font-family:'Be Vietnam Pro',sans-serif">${esc(c.text)}</span>
+        <button type="button" data-del-comment="${c.id}" class="text-[13px] leading-none" style="color:var(--faint)">×</button>
+      </div>`).join('');
+    if (ui.commentDraft && ui.commentDraft.source === source && ui.commentDraft.file === file && ui.commentDraft.line === line) {
+      html += `<div class="mx-3 my-1.5 rounded-lg border p-2 flex gap-2 items-center" style="background:var(--surface);border-color:var(--accent)">
+        <input id="inlineCommentInput" type="text" placeholder="Ghi chú cho dòng ${line}…" class="flex-1 h-7 px-2 rounded border text-[12px] outline-none" style="border-color:var(--line);background:var(--surface2);color:var(--ink);font-family:'Be Vietnam Pro',sans-serif" />
+        <button id="inlineCommentCancel" class="h-7 px-2 rounded border text-[11.5px]" style="border-color:var(--line);color:var(--dim)">Hủy</button>
+        <button id="inlineCommentSave" class="h-7 px-2.5 rounded text-[11.5px] font-medium text-white" style="background:var(--accent)">Lưu ghi chú</button>
+      </div>`;
+    }
+    return html;
+  }
+  function bindInlineCommentEvents(container) {
+    $$('[data-del-comment]', container).forEach((b) => {
+      b.onclick = () => { state.lineComments = state.lineComments.filter((c) => c.id !== b.dataset.delComment); saveState(); renderDrawer(); };
+    });
+    const inp = $('#inlineCommentInput', container);
+    if (inp) {
+      inp.focus();
+      const save = () => {
+        const txt = inp.value.trim();
+        if (txt && ui.commentDraft) {
+          state.lineComments.push({ id: `lc-${Date.now()}`, ...ui.commentDraft, text: txt });
+          saveState();
+        }
+        ui.commentDraft = null;
+        renderDrawer();
+      };
+      $('#inlineCommentSave', container).onclick = save;
+      $('#inlineCommentCancel', container).onclick = () => { ui.commentDraft = null; renderDrawer(); };
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') save();
+        if (e.key === 'Escape') { e.stopPropagation(); ui.commentDraft = null; renderDrawer(); }
+      };
+    }
+  }
+
+  function renderDiffTab() {
+    const file = '.github/workflows/ci.yml';
+    const split = state.diffLayout === 'split';
+    const unifiedHtml = CI_DIFF_LINES.map((l) => `
+      <div class="cline ${l.k === '+' ? 'add' : l.k === '-' ? 'del' : ''}">
+        <button type="button" class="cln-btn" data-add-comment="diff:${esc(file)}:${l.n}" title="Thêm ghi chú dòng ${l.n}">${l.n}</button>
+        <span class="csym">${l.k === ' ' ? '' : l.k}</span>
+        <span>${hl(l.t, 'yml')}</span>
+      </div>${l.k !== '-' ? commentCardsFor(file, l.n, 'diff') : ''}`).join('');
+
+    const splitRows = [
+      { l: 72, lt: '- name: Gate logs',                lk: ' ', r: 72, rt: '- name: Gate logs',                rk: ' ' },
+      { l: 73, lt: '  if: failure()',                  lk: ' ', r: 73, rt: '  if: failure()',                  rk: ' ' },
+      { l: 74, lt: '  uses: actions/upload-artifact@v4',lk: ' ',r: 74, rt: '  uses: actions/upload-artifact@v4',rk: ' ' },
+      { l: 75, lt: '  with:',                          lk: ' ', r: 75, rt: '  with:',                          rk: ' ' },
+      { l: 76, lt: '    name: verify-logs',            lk: ' ', r: 76, rt: '    name: verify-logs',            rk: ' ' },
+      { l: 77, lt: '    path: xtask/out/',             lk: '-', r: 77, rt: '    path: xtask/out/verify-*/*.log', rk: '+' },
+      { l: 78, lt: '    if-no-files-found: warn',      lk: ' ', r: 78, rt: '    if-no-files-found: warn',      rk: ' ' },
+      { l: 79, lt: '    retention-days: 14',           lk: ' ', r: 79, rt: '    retention-days: 14',           rk: ' ' },
+    ];
+    const splitHtml = `
+      <div class="split-grid border-b text-[11px] font-semibold px-2 py-1.5" style="border-color:var(--line);background:var(--surface);color:var(--faint)">
+        <div>Trước (main)</div><div>Sau (đề xuất)</div>
+      </div>
+      ${splitRows.map((row) => `
+        <div class="split-grid mono">
+          <div class="split-cell ${row.lk === '-' ? 'del' : ''}">
+            <button type="button" class="cln-btn" data-add-comment="diff:${esc(file)}:${row.l}">${row.l}</button>
+            <span>${hl(row.lt, 'yml')}</span>
+          </div>
+          <div class="split-cell ${row.rk === '+' ? 'add' : ''}">
+            <button type="button" class="cln-btn" data-add-comment="diff:${esc(file)}:${row.r}">${row.r}</button>
+            <span>${hl(row.rt, 'yml')}</span>
+          </div>
+        </div>${commentCardsFor(file, row.r, 'diff')}`).join('')}`;
+
+    $('#dtab-diff').innerHTML = `
+      <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+        <div class="mono text-[12.5px] font-medium">.github/workflows/ci.yml <span class="ml-1.5 px-2 py-0.5 rounded-full text-[11px]" style="background:var(--surface2);color:var(--dim)">Sửa 1 dòng · <span style="color:var(--ok)">+1</span> <span style="color:var(--danger)">−1</span></span></div>
+        <div class="flex items-center gap-2">
+          <div class="flex items-center p-0.5 rounded-lg border text-[11.5px]" style="border-color:var(--line);background:var(--surface2)">
+            <button data-diff-mode="unified" class="px-2 py-0.5 rounded font-medium" style="background:${!split ? 'var(--surface)' : 'transparent'};color:${!split ? 'var(--ink)' : 'var(--dim)'}">1 cột</button>
+            <button data-diff-mode="split"   class="px-2 py-0.5 rounded font-medium" style="background:${split ? 'var(--surface)' : 'transparent'};color:${split ? 'var(--ink)' : 'var(--dim)'}">2 cột</button>
+          </div>
+          <button id="drawerCopyPatch" class="h-7 px-2.5 rounded-lg border text-[12px] flex items-center gap-1" style="border-color:var(--line);background:var(--surface2);color:var(--dim)">
+            <svg class="ic ic-xs"><use href="#i-copy"/></svg>Copy patch
+          </button>
+        </div>
+      </div>
+      <div class="rounded-xl border overflow-x-auto py-1.5 mono" style="border-color:var(--line);background:var(--surface2)">
+        ${split ? splitHtml : unifiedHtml}
+      </div>
+      <p class="text-[11.5px] mt-2" style="color:var(--faint)">Bấm vào số dòng để ghim ghi chú review trực tiếp.</p>`;
+
+    $$('[data-diff-mode]').forEach((b) => {
+      b.onclick = () => {
+        state.diffLayout = b.dataset.diffMode;
+        if (state.diffLayout === 'split' && (state.drawerPreset === 'compact' || (typeof state.drawerWidth === 'number' && state.drawerWidth < 680))) {
+          setDrawerPreset('wide');
+        }
+        saveState();
+        renderDiffTab();
+      };
+    });
+    $('#drawerCopyPatch').onclick = async () => { await copyText('- path: xtask/out/\n+ path: xtask/out/verify-*/*.log'); toast('Đã sao chép patch.'); };
+    $$('[data-add-comment]', $('#dtab-diff')).forEach((b) => {
+      b.onclick = () => {
+        const [source, f, line] = b.dataset.addComment.split(':');
+        ui.commentDraft = { source, file: f, line: +line };
+        renderDiffTab();
+      };
+    });
+    bindInlineCommentEvents($('#dtab-diff'));
+  }
+
+  /* ── File Explorer + Recent Tabs + Content Search + Keyboard Nav ── */
+  function buildTree(paths, filter) {
+    const root = { name: '', path: '', dirs: {}, files: [] };
+    const q = filter.trim().toLowerCase();
+    paths.sort().forEach((p) => {
+      if (q && !p.toLowerCase().includes(q)) return;
+      const parts = p.split('/');
+      let node = root;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const dName = parts[i];
+        const dPath = parts.slice(0, i + 1).join('/');
+        if (!node.dirs[dName]) node.dirs[dName] = { name: dName, path: dPath, dirs: {}, files: [] };
+        node = node.dirs[dName];
+      }
+      node.files.push({ name: parts[parts.length - 1], path: p });
+    });
+    return root;
+  }
+
+  function renderTreeNodes(node, wsFiles, depth, filtering) {
+    let out = '';
+    Object.values(node.dirs).sort((a, b) => a.name.localeCompare(b.name)).forEach((d) => {
+      const open = filtering || ui.expandedFolders.has(d.path);
+      out += `<button data-tree-item="dir" data-folder="${esc(d.path)}" class="w-full flex items-center gap-1.5 py-1 pr-2 rounded-md text-left text-[12.5px] transition-colors hover:bg-white/5" style="padding-left:${depth * 12 + 8}px;color:var(--dim)">
+        <svg class="ic ic-xs transition-transform ${open ? 'rotate-90' : ''}"><use href="#i-chev"/></svg>
+        <svg class="ic ic-s" style="color:var(--pending)"><use href="${open ? '#i-folder-open' : '#i-folder'}"/></svg>
+        <span class="truncate">${esc(d.name)}</span>
+      </button>`;
+      if (open) out += renderTreeNodes(d, wsFiles, depth + 1, filtering);
+    });
+    node.files.forEach((f) => {
+      const info = wsFiles[f.path];
+      const active = state.activeFilePath === f.path;
+      const st = info.status;
+      const stColor = st === 'M' ? 'var(--pending)' : st === 'A' ? 'var(--ok)' : st === 'U' ? 'var(--accent)' : '';
+      out += `<button data-tree-item="file" data-tree-file="${esc(f.path)}" class="w-full flex items-center gap-1.5 py-1 pr-2 rounded-md text-left text-[12.5px] transition-colors" style="padding-left:${depth * 12 + 22}px;background:${active ? 'var(--accent-soft)' : 'transparent'};color:${active ? 'var(--ink)' : 'var(--dim)'};font-weight:${active ? '600' : '400'}">
+        <svg class="ic ic-xs" style="color:${info.blocked ? 'var(--danger)' : active ? 'var(--accent)' : 'var(--faint)'}"><use href="${info.blocked ? '#i-lock' : '#i-file'}"/></svg>
+        <span class="truncate mono text-[12px]">${esc(f.name)}</span>
+        ${st ? `<span class="ml-auto mono text-[10.5px] font-semibold" style="color:${stColor}">${st}</span>` : ''}
+      </button>`;
+    });
+    return out;
+  }
+
+  function renderContentSearch(ws, q) {
+    const query = q.trim().toLowerCase();
+    if (!query) return `<div class="p-3 text-[12px] text-center" style="color:var(--faint)">Gõ từ khóa để tìm trong nội dung tệp…</div>`;
+    let blockedCount = 0;
+    const groups = [];
+    Object.entries(ws.files).forEach(([path, info]) => {
+      if (info.blocked) { blockedCount++; return; }
+      const hits = [];
+      (info.content || '').split('\n').forEach((line, idx) => {
+        if (line.toLowerCase().includes(query)) hits.push({ line: idx + 1, text: line });
+      });
+      if (hits.length) groups.push({ path, hits });
+    });
+    return `
+      ${blockedCount ? `<div class="px-2 py-1 mb-1 rounded text-[11px] flex items-center gap-1" style="background:rgba(239,68,68,0.1);color:var(--danger)"><svg class="ic ic-xs"><use href="#i-lock"/></svg>${blockedCount} tệp bị chặn bởi jail</div>` : ''}
+      ${groups.map((g) => `<div class="mb-2">
+        <div class="px-2 py-1 text-[11.5px] font-medium flex items-center justify-between mono" style="color:var(--ink)">
+          <span class="truncate">${esc(g.path)}</span>
+          <span class="text-[10.5px] px-1.5 rounded-full" style="background:var(--surface2);color:var(--faint)">${g.hits.length}</span>
+        </div>
+        ${g.hits.slice(0, 6).map((h) => `<button data-jump-hit="${esc(g.path)}:${h.line}" class="w-full text-left px-2 py-1 rounded hover:bg-white/5 mono text-[11px] flex gap-2 truncate" style="color:var(--dim)">
+          <span style="color:var(--faint)">${h.line}</span>
+          <span class="truncate">${esc(h.text.trim())}</span>
+        </button>`).join('')}
+      </div>`).join('') || `<div class="p-3 text-[12px] text-center" style="color:var(--faint)">Không tìm thấy kết quả.</div>`}
+    `;
+  }
+
+  function renderFileExplorer() {
+    const ws = getCurWs();
+    const paths = Object.keys(ws.files);
+    if (!ws.files[state.activeFilePath]) {
+      state.activeFilePath = paths[0];
+      state.openFileTabs = [paths[0]];
+    }
+    const info = ws.files[state.activeFilePath];
+    const hasDiff = state.activeFilePath === '.github/workflows/ci.yml';
+    const lines = info.content ? info.content.split('\n') : [];
+    const bytes = new Blob([info.content || '']).size;
+    const modSet = new Set(info.modLines || []);
+    const lang = langOf(state.activeFilePath);
+    const isContent = state.explorerSearchMode === 'content';
+
+    $('#dtab-files').innerHTML = `
+      <div id="explorerSplit">
+        <aside id="explorerTreePane" class="${ui.treeCollapsed ? 'is-collapsed' : ''}">
+          <div class="p-2.5 border-b space-y-2 flex-none" style="border-color:var(--line)">
+            <div class="grid grid-cols-2 p-0.5 rounded-lg border text-[11.5px]" style="border-color:var(--line);background:var(--surface2)">
+              <button data-exp-mode="name"    class="h-6 rounded font-medium" style="background:${!isContent ? 'var(--surface)' : 'transparent'};color:${!isContent ? 'var(--ink)' : 'var(--dim)'}">Tên tệp</button>
+              <button data-exp-mode="content" class="h-6 rounded font-medium" style="background:${isContent ? 'var(--surface)' : 'transparent'};color:${isContent ? 'var(--ink)' : 'var(--dim)'}">Nội dung</button>
+            </div>
+            <input id="fileFilterInput" type="text" value="${esc(state.fileFilter)}" placeholder="${isContent ? 'Tìm nội dung code…' : 'Tìm trong tệp…'}" class="w-full h-7 px-2.5 rounded-lg border text-[12px] outline-none" style="border-color:var(--line);background:var(--surface2);color:var(--ink)" />
+          </div>
+          <div id="explorerTreeList" tabindex="0" class="min-h-0 flex-1 overflow-y-auto p-1.5 space-y-0.5 outline-none">
+            ${isContent ? renderContentSearch(ws, state.fileFilter) : (renderTreeNodes(buildTree(paths, state.fileFilter), ws.files, 0, !!state.fileFilter.trim()) || `<div class="p-3 text-[12px] text-center" style="color:var(--faint)">Không khớp tệp nào.</div>`)}
+          </div>
+          <div class="p-2.5 border-t text-[11px] flex items-center gap-1 flex-none" style="border-color:var(--line);color:var(--faint)">
+            <svg class="ic ic-xs"><use href="#i-lock"/></svg><span class="truncate">read-only · workspace jail</span>
+          </div>
+        </aside>
+
+        <div class="min-w-0 flex-1 flex flex-col overflow-hidden" style="background:var(--bg)">
+          <!-- Recent Open Tabs (up to 5) -->
+          <div class="flex items-center gap-1 px-2 py-1.5 border-b overflow-x-auto flex-none" style="background:var(--surface);border-color:var(--line)">
+            <button id="toggleTreeBtn" class="h-6 w-6 rounded border grid place-items-center flex-none mr-1" style="border-color:var(--line);background:var(--surface2);color:var(--dim)" title="Ẩn/hiện cây thư mục">
+              <svg class="ic ic-xs"><use href="#i-sidebar"/></svg>
+            </button>
+            ${state.openFileTabs.map((p) => {
+              const active = p === state.activeFilePath;
+              const name = p.split('/').pop();
+              return `<div class="inline-flex items-center gap-1 pl-2 pr-1 h-6 rounded-md border text-[11.5px] mono flex-none" style="border-color:${active ? 'var(--accent)' : 'var(--line)'};background:${active ? 'var(--accent-soft)' : 'var(--surface2)'};color:${active ? 'var(--ink)' : 'var(--dim)'}">
+                <button data-tab-open="${esc(p)}" class="truncate max-w-[120px]">${esc(name)}</button>
+                <button data-tab-close="${esc(p)}" class="px-0.5 hover:text-red-400">×</button>
+              </div>`;
+            }).join('')}
+          </div>
+
+          <!-- Viewer Toolbar -->
+          <div class="px-3 py-1.5 border-b flex items-center gap-2 flex-wrap flex-none" style="background:var(--surface);border-color:var(--line)">
+            <div class="mono text-[11.5px] truncate flex-1 min-w-0" style="color:var(--dim)">${esc(ws.name)} / <strong style="color:var(--ink)">${esc(state.activeFilePath)}</strong> <span class="ml-1.5" style="color:var(--faint)">${info.blocked ? 'bị chặn' : `${lines.length} dòng · ${fmtBytes(bytes)}`}</span></div>
+            <div class="flex items-center gap-1.5 flex-none">
+              <button id="attachFileBtn" class="h-6 px-2 rounded border text-[11.5px] flex items-center gap-1" style="border-color:var(--line);background:var(--surface2);color:var(--ink)"><svg class="ic ic-xs"><use href="#i-paperclip"/></svg>Đính</button>
+              <button id="viewDiffFromFileBtn" ${hasDiff ? '' : 'disabled'} class="h-6 px-2 rounded border text-[11.5px] flex items-center gap-1 disabled:opacity-35" style="border-color:var(--line);background:var(--surface2);color:var(--dim)">Diff</button>
+              <button id="copyFileBtn" ${info.blocked ? 'disabled' : ''} class="h-6 px-2 rounded border text-[11.5px] flex items-center gap-1 disabled:opacity-35" style="border-color:var(--line);background:var(--surface2);color:var(--dim)">Sao chép</button>
+            </div>
+          </div>
+
+          <!-- Code Content Area -->
+          <div id="codeViewerScroll" class="min-h-0 flex-1 overflow-auto py-2 mono">
+            ${info.blocked ? `
+              <div class="m-6 rounded-2xl border p-6 max-w-md mx-auto text-center" style="background:var(--surface);border-color:var(--danger)">
+                <div class="w-11 h-11 rounded-full mx-auto mb-3 grid place-items-center" style="background:rgba(239,68,68,0.14);color:var(--danger)"><svg class="ic"><use href="#i-lock"/></svg></div>
+                <div class="font-semibold text-[14px] mb-1.5" style="font-family:'Be Vietnam Pro',sans-serif">Bị chặn bởi workspace jail</div>
+                <p class="text-[13px] m-0" style="font-family:'Be Vietnam Pro',sans-serif;color:var(--dim)">Tệp nhạy cảm nằm trong danh sách cấm đọc (secret deny-list).</p>
+              </div>`
+            : lines.map((line, i) => {
+                const ln = i + 1;
+                const isHit = ui.highlightLine && ui.highlightLine.path === state.activeFilePath && ui.highlightLine.line === ln;
+                return `<div data-file-line="${ln}" class="cline ${modSet.has(ln) ? 'mod' : ''} ${isHit ? 'pulse-hit' : ''}">
+                  <button type="button" class="cln-btn" data-add-comment="file:${esc(state.activeFilePath)}:${ln}" title="Thêm ghi chú dòng ${ln}">${ln}</button>
+                  <span>${hl(line, lang)}</span>
+                </div>${commentCardsFor(state.activeFilePath, ln, 'file')}`;
+              }).join('')}
+          </div>
+        </div>
+      </div>`;
+
+    // Bind explorer events
+    $('#toggleTreeBtn').onclick = () => { ui.treeCollapsed = !ui.treeCollapsed; renderFileExplorer(); };
+    $$('[data-exp-mode]').forEach((b) => { b.onclick = () => { state.explorerSearchMode = b.dataset.expMode; saveState(); renderFileExplorer(); }; });
+    const fi = $('#fileFilterInput');
+    fi.oninput = () => {
+      state.fileFilter = fi.value;
+      const pos = fi.selectionStart;
+      renderFileExplorer();
+      const nf = $('#fileFilterInput'); nf.focus(); nf.setSelectionRange(pos, pos);
+    };
+    const treeList = $('#explorerTreeList');
+    $$('[data-folder]', treeList).forEach((b) => { b.onclick = () => { const p = b.dataset.folder; ui.expandedFolders.has(p) ? ui.expandedFolders.delete(p) : ui.expandedFolders.add(p); renderFileExplorer(); }; });
+    $$('[data-tree-file]', treeList).forEach((b) => { b.onclick = () => openFileTab(b.dataset.treeFile); });
+    $$('[data-jump-hit]', treeList).forEach((b) => {
+      b.onclick = () => { const [p, ln] = b.dataset.jumpHit.split(':'); openFileTab(p, +ln); };
+    });
+    // Keyboard navigation in tree
+    treeList.onkeydown = (e) => {
+      const items = $$('[data-tree-item]', treeList);
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); ui.treeFocusedIdx = Math.min(items.length - 1, ui.treeFocusedIdx + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); ui.treeFocusedIdx = Math.max(0, ui.treeFocusedIdx - 1); }
+      else if (e.key === 'Enter' && items[ui.treeFocusedIdx]) { e.preventDefault(); items[ui.treeFocusedIdx].click(); return; }
+      else if (e.key === 'ArrowRight' && items[ui.treeFocusedIdx]?.dataset.folder) { e.preventDefault(); ui.expandedFolders.add(items[ui.treeFocusedIdx].dataset.folder); renderFileExplorer(); return; }
+      else if (e.key === 'ArrowLeft' && items[ui.treeFocusedIdx]?.dataset.folder) { e.preventDefault(); ui.expandedFolders.delete(items[ui.treeFocusedIdx].dataset.folder); renderFileExplorer(); return; }
+      else return;
+      items.forEach((el, idx) => el.classList.toggle('tree-row-focused', idx === ui.treeFocusedIdx));
+      items[ui.treeFocusedIdx]?.scrollIntoView({ block: 'nearest' });
+    };
+
+    $$('[data-tab-open]').forEach((b) => { b.onclick = () => openFileTab(b.dataset.tabOpen); });
+    $$('[data-tab-close]').forEach((b) => {
+      b.onclick = () => {
+        const p = b.dataset.tabClose;
+        state.openFileTabs = state.openFileTabs.filter((x) => x !== p);
+        if (state.activeFilePath === p) state.activeFilePath = state.openFileTabs[0] || paths[0];
+        saveState();
+        renderFileExplorer();
+      };
+    });
+    $('#attachFileBtn').onclick = () => {
+      if (!ui.soloFiles.includes(state.activeFilePath)) ui.soloFiles.push(state.activeFilePath);
+      renderComposerChips('solo');
+      toast(`Đã đính ${state.activeFilePath} vào ô chat.`);
+    };
+    $('#viewDiffFromFileBtn').onclick = () => { if (hasDiff) setDtab('diff'); };
+    $('#copyFileBtn').onclick = async () => { if (!info.blocked) { await copyText(info.content); toast('Đã sao chép nội dung tệp.'); } };
+    $$('[data-add-comment]', $('#codeViewerScroll')).forEach((b) => {
+      b.onclick = () => { const [source, f, line] = b.dataset.addComment.split(':'); ui.commentDraft = { source, file: f, line: +line }; renderFileExplorer(); };
+    });
+    bindInlineCommentEvents($('#codeViewerScroll'));
+  }
+
+  /* ── Render Settings (4 tabs) ── */
+  function renderSettings() {
+    $$('.stab-btn').forEach((b) => {
+      const on = b.dataset.setStab === state.settingsTab;
+      b.style.background = on ? 'var(--surface2)' : 'transparent';
+      b.style.color = on ? 'var(--ink)' : 'var(--dim)';
+    });
+
+    if (state.settingsTab === 'mcp') {
+      $('#stab-mcp').innerHTML = `
+        <div class="flex items-center justify-between mb-3">
+          <div><h2 class="text-[16px] font-semibold">MCP Presets</h2><p class="text-[13px]" style="color:var(--dim)">Mặc định tắt. Gạt công tắc để bật/tắt nóng.</p></div>
+          <button id="addMcpBtn" class="h-8 px-3 rounded-lg border text-[12.5px] font-medium" style="border-color:var(--line);background:var(--surface2)">+ Thêm MCP</button>
+        </div>
+        <div class="rounded-xl border divide-y overflow-hidden" style="background:var(--surface);border-color:var(--line)">
+          ${state.mcpPresets.map((m) => `<div class="px-4 py-3 flex items-center gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="text-[13.5px] font-medium">${esc(m.name)}</div>
+              <div class="text-[12px]" style="color:var(--faint)">${esc(m.note)}</div>
+            </div>
+            <button data-mcp-tog="${m.id}" class="sw ${m.on ? 'is-on' : ''}" aria-label="${esc(m.name)}"></button>
+          </div>`).join('')}
+        </div>`;
+      $$('[data-mcp-tog]').forEach((b) => {
+        b.onclick = () => {
+          const m = state.mcpPresets.find((x) => x.id === b.dataset.mcpTog);
+          if (!m.on && m.warn && !m.confirmed) {
+            openModal(`
+              <h3 class="text-[15.5px] font-semibold mb-1.5">Xác nhận bật ${esc(m.name)}</h3>
+              <p class="text-[13px] mb-4" style="color:var(--dim)">Preset này hoạt động <strong>ngoài egress gate</strong> và chỉ dùng trong chế độ Solo.</p>
+              <div class="flex justify-end gap-2">
+                <button data-close-modal class="h-8 px-3 rounded-lg border text-[12.5px]" style="border-color:var(--line);color:var(--dim)">Hủy</button>
+                <button id="confirmMcpBtn" class="h-8 px-3.5 rounded-lg text-[12.5px] font-medium text-white" style="background:var(--accent)">Xác nhận bật</button>
+              </div>
+            `);
+            $('#confirmMcpBtn').onclick = () => { m.confirmed = true; m.on = true; saveState(); closeModal(); renderSettings(); toast(`Đã bật ${m.name}.`); };
+            return;
+          }
+          m.on = !m.on; saveState(); renderSettings();
+        };
+      });
+      $('#addMcpBtn').onclick = () => { state.mcpPresets.push({ id: `mcp-${Date.now()}`, name: 'sqlite-local (tùy chỉnh)', note: 'stdio subprocess', on: false }); saveState(); renderSettings(); toast('Đã thêm preset MCP.'); };
+    }
+
+    if (state.settingsTab === 'providers') {
+      $('#stab-providers').innerHTML = `
+        <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+          <div><h2 class="text-[16px] font-semibold">Nguồn model (${state.providers.length})</h2><p class="text-[13px]" style="color:var(--dim)">Ưu tiên free/local đứng trước · tự động đồng bộ lên menu Model.</p></div>
+          <button id="openAddProvModal" class="h-8 px-3.5 rounded-lg text-[12.5px] font-medium text-white" style="background:var(--accent)">+ Thêm nguồn</button>
+        </div>
+        <div class="rounded-xl border overflow-x-auto" style="background:var(--surface);border-color:var(--line)">
+          <table class="w-full text-left text-[13px] border-collapse">
+            <thead style="background:var(--surface2);color:var(--faint)">
+              <tr><th class="px-3.5 py-2 font-semibold">Nguồn</th><th class="px-3.5 py-2 font-semibold">Model</th><th class="px-3.5 py-2 font-semibold">Giá</th><th class="px-3.5 py-2 font-semibold">Ghi chú</th></tr>
+            </thead>
+            <tbody class="divide-y" style="border-color:var(--line)">
+              ${state.providers.map((p) => `<tr>
+                <td class="px-3.5 py-2 font-medium">${esc(p.name)}</td>
+                <td class="px-3.5 py-2 mono text-[12px]" style="color:var(--dim)">${esc(p.model)}</td>
+                <td class="px-3.5 py-2 mono text-[12px]" style="color:${p.price.includes('free') ? 'var(--ok)' : 'var(--faint)'}">${esc(p.price)}</td>
+                <td class="px-3.5 py-2 text-[12.5px]" style="color:var(--faint)">${esc(p.note)}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      $('#openAddProvModal').onclick = () => {
+        openModal(`
+          <h3 class="text-[15.5px] font-semibold mb-1">Thêm nguồn model mới</h3>
+          <p class="text-[12.5px] mb-3" style="color:var(--dim)">Model sẽ xuất hiện ngay trong menu chọn ở thanh tiêu đề.</p>
+          <input id="pNameIn" placeholder="Tên nguồn (vd: vLLM LAN)" class="w-full h-9 px-3 rounded-lg border text-[13px] outline-none mb-2.5" style="border-color:var(--line);background:var(--surface2);color:var(--ink)" />
+          <input id="pModelIn" placeholder="Model ID (vd: qwen3-14b-local)" class="w-full h-9 px-3 rounded-lg border mono text-[12.5px] outline-none mb-4" style="border-color:var(--line);background:var(--surface2);color:var(--ink)" />
+          <div class="flex justify-end gap-2">
+            <button data-close-modal class="h-8 px-3 rounded-lg border text-[12.5px]" style="border-color:var(--line);color:var(--dim)">Hủy</button>
+            <button id="confirmAddProv" class="h-8 px-3.5 rounded-lg text-[12.5px] font-medium text-white" style="background:var(--accent)">Lưu nguồn</button>
+          </div>
+        `);
+        $('#pNameIn').focus();
+        $('#confirmAddProv').onclick = () => {
+          const name = $('#pNameIn').value.trim();
+          const model = $('#pModelIn').value.trim();
+          if (!name || !model) return toast('Nhập đủ tên nguồn và Model ID.');
+          state.providers.unshift({ name, model: `${model} · ${name}`, price: 'no data', note: 'vừa thêm thủ công', local: true });
+          state.activeModelId = `${model} · ${name}`;
+          closeModal();
+          saveState();
+          renderHeader();
+          renderSettings();
+          toast(`Đã thêm ${model} vào menu Model.`);
+        };
+      };
+    }
+
+    if (state.settingsTab === 'agents') {
+      $('#stab-agents').innerHTML = `
+        <h2 class="text-[16px] font-semibold mb-1">Agent ngoài</h2>
+        <p class="text-[13px] mb-3" style="color:var(--dim)">6 ACP + 1 preset non-ACP.</p>
+        <div class="rounded-xl border divide-y overflow-hidden" style="background:var(--surface);border-color:var(--line)">
+          ${state.agents.map((a, i) => `<div class="px-4 py-3 flex items-center gap-3">
+            <div class="min-w-0 flex-1">
+              <div class="mono text-[13px] font-medium">${esc(a.name)} <span class="text-[11px] px-1.5 py-0.5 rounded border ml-1" style="border-color:var(--line);color:var(--faint)">${esc(a.kind)}</span></div>
+              <div class="text-[12px]" style="color:var(--faint)">${esc(a.status)}</div>
+            </div>
+            <button data-check-agent="${i}" class="h-7 px-3 rounded-lg border text-[12px] font-medium" style="border-color:var(--line);background:var(--surface2);color:var(--ink)">Kiểm tra đăng nhập</button>
+          </div>`).join('')}
+        </div>`;
+      $$('[data-check-agent]').forEach((b) => {
+        b.onclick = () => {
+          const a = state.agents[+b.dataset.checkAgent];
+          a.status = a.kind === 'ACP' ? 'Khuyến nghị: sẵn sàng (kiểm tra cục bộ)' : 'Cần cấu hình cờ spawn thủ công';
+          saveState();
+          renderSettings();
+        };
+      });
+    }
+
+    if (state.settingsTab === 'ui') {
+      $('#stab-ui').innerHTML = `
+        <h2 class="text-[16px] font-semibold mb-1">Giao diện & dữ liệu mẫu</h2>
+        <p class="text-[13px] mb-4" style="color:var(--dim)">Chế độ sáng dùng nền xám trung tính (#eef0f4) và thẻ trắng (#ffffff).</p>
+        <div class="grid sm:grid-cols-2 gap-3 mb-5">
+          <button data-pick-theme="dark" class="rounded-xl border p-4 text-left" style="background:var(--surface);border-color:${state.theme === 'dark' ? 'var(--accent)' : 'var(--line)'}">
+            <div class="font-semibold mb-1">Tối (#0a0c10)</div>
+            <div class="text-[12.5px]" style="color:var(--dim)">Dịu mắt khi đọc mã nguồn dài.</div>
+          </button>
+          <button data-pick-theme="light" class="rounded-xl border p-4 text-left" style="background:var(--surface);border-color:${state.theme === 'light' ? 'var(--accent)' : 'var(--line)'}">
+            <div class="font-semibold mb-1">Sáng (xám + trắng)</div>
+            <div class="text-[12.5px]" style="color:var(--dim)">Trung tính sắc nét, không ám vàng.</div>
+          </button>
+        </div>
+        <div class="rounded-xl border p-4 mb-5 flex items-center justify-between gap-3 flex-wrap" style="background:var(--surface);border-color:var(--line)">
+          <div><div class="font-medium text-[13.5px]">Độ rộng ngăn Tệp & Diff</div><div class="text-[12px]" style="color:var(--faint)">Lưu tự động trong localStorage.</div></div>
+          <div class="flex items-center p-0.5 rounded-lg border text-[12px]" style="border-color:var(--line);background:var(--surface2)">
+            <button data-ui-dsize="compact" class="px-2.5 py-1 rounded">Gọn (520px)</button>
+            <button data-ui-dsize="wide"    class="px-2.5 py-1 rounded">Rộng (760px)</button>
+            <button data-ui-dsize="full"    class="px-2.5 py-1 rounded">Toàn cảnh</button>
+          </div>
+        </div>
+        <div class="rounded-xl border p-4 flex items-center justify-between gap-3 flex-wrap" style="background:var(--surface);border-color:var(--danger)">
+          <div><div class="font-medium text-[13.5px]" style="color:var(--danger)">Đặt lại dữ liệu mẫu</div><div class="text-[12px]" style="color:var(--faint)">Xóa localStorage (felinum_v76_state) và nạp lại mặc định.</div></div>
+          <button id="resetDemoDataBtn" class="h-8 px-3 rounded-lg border text-[12.5px] font-medium" style="border-color:var(--danger);color:var(--danger)">Đặt lại dữ liệu mẫu</button>
+        </div>`;
+      $$('[data-pick-theme]').forEach((b) => { b.onclick = () => { applyTheme(b.dataset.pickTheme); renderSettings(); }; });
+      $$('[data-ui-dsize]').forEach((b) => { b.onclick = () => { setDrawerPreset(b.dataset.uiDsize); toast('Đã cập nhật độ rộng ngăn bên.'); }; });
+      $('#resetDemoDataBtn').onclick = () => {
+        openModal(`
+          <h3 class="text-[15.5px] font-semibold mb-1.5">Đặt lại dữ liệu mẫu?</h3>
+          <p class="text-[13px] mb-4" style="color:var(--dim)">Mọi phiên, ghi chú dòng, nguồn model tùy chỉnh và trạng thái MCP sẽ quay về mặc định ban đầu.</p>
+          <div class="flex justify-end gap-2">
+            <button data-close-modal class="h-8 px-3 rounded-lg border text-[12.5px]" style="border-color:var(--line)">Hủy</button>
+            <button id="confirmResetBtn" class="h-8 px-3.5 rounded-lg text-[12.5px] font-medium text-white" style="background:var(--danger)">Xác nhận đặt lại</button>
+          </div>
+        `);
+        $('#confirmResetBtn').onclick = () => { localStorage.removeItem(STORAGE_KEY); location.reload(); };
+      };
+    }
+  }
+
+  /* ── Autocomplete (@tệp & /lệnh) ── */
+  function updateAutocomplete(target) {
+    const ta = target === 'solo' ? $('#soloInput') : $('#teamInput');
+    const menu = target === 'solo' ? $('#soloAcMenu') : $('#teamAcMenu');
+    const pos = ta.selectionStart;
+    const before = ta.value.slice(0, pos);
+    const m = before.match(/(?:^|\s)([@/])([^\s]*)$/);
+    if (!m) { menu.hidden = true; ui.acTarget = null; return; }
+    const trigger = m[1];
+    const query = m[2].toLowerCase();
+    ui.acTriggerStart = before.length - m[2].length - 1;
+    ui.acTarget = target;
+
+    if (trigger === '@') {
+      const ws = getCurWs();
+      ui.acItems = Object.keys(ws.files).filter((p) => p.toLowerCase().includes(query)).map((p) => ({
+        type: 'file', label: p, meta: ws.files[p].blocked ? 'jail' : (ws.files[p].status || ''),
+      }));
+    } else {
+      ui.acItems = SLASH_COMMANDS.filter((c) => c.cmd.toLowerCase().includes(query)).map((c) => ({
+        type: 'cmd', label: c.cmd, meta: c.desc,
+      }));
+    }
+    if (!ui.acItems.length) { menu.hidden = true; return; }
+    if (ui.acIdx >= ui.acItems.length) ui.acIdx = 0;
+    menu.hidden = false;
+    menu.innerHTML = ui.acItems.map((it, i) => `
+      <button type="button" data-ac-idx="${i}" class="w-full px-3 py-1.5 rounded-lg text-left text-[12.5px] flex items-center justify-between gap-2" style="background:${i === ui.acIdx ? 'var(--accent-soft)' : 'transparent'};color:${i === ui.acIdx ? 'var(--ink)' : 'var(--dim)'}">
+        <span class="mono truncate">${esc(it.label)}</span>
+        <span class="text-[11px] flex-none" style="color:${it.meta === 'jail' ? 'var(--danger)' : 'var(--faint)'}">${esc(it.meta)}</span>
+      </button>`).join('');
+    $$('[data-ac-idx]', menu).forEach((b) => { b.onclick = () => applyAutocompleteItem(target, ui.acItems[+b.dataset.acIdx]); });
+  }
+  function applyAutocompleteItem(target, item) {
+    const ta = target === 'solo' ? $('#soloInput') : $('#teamInput');
+    const menu = target === 'solo' ? $('#soloAcMenu') : $('#teamAcMenu');
+    const pos = ta.selectionStart;
+    ta.value = ta.value.slice(0, ui.acTriggerStart) + ta.value.slice(pos);
+    menu.hidden = true;
+    ui.acTarget = null;
+    if (item.type === 'file') {
+      const arr = target === 'solo' ? ui.soloFiles : ui.teamFiles;
+      if (!arr.includes(item.label)) arr.push(item.label);
+      renderComposerChips(target);
+      ta.focus();
+    } else {
+      runSlashCommand(item.label, target);
+    }
+  }
+  function runSlashCommand(cmd, target) {
+    const ta = target === 'solo' ? $('#soloInput') : $('#teamInput');
+    if (cmd === '/diff') openDrawer('diff');
+    else if (cmd === '/files') openDrawer('files');
+    else if (cmd === '/search') { state.explorerSearchMode = 'content'; openDrawer('files'); setTimeout(() => $('#fileFilterInput')?.focus(), 80); }
+    else if (cmd === '/mcp') { setMode('settings'); setStab('mcp'); }
+    else if (cmd === '/compact') compactCurrentSession();
+    else if (cmd === '/review') { ta.value = 'Rà soát kỹ diff hiện tại trong .github/workflows/ci.yml và chỉ ra rủi ro nếu có.'; autoResizeTa(ta); ta.focus(); }
+    else if (cmd === '/recall') openPalette();
+  }
+
+  /* ── Active Run Simulation (4.5s across 3 stages) + Queue & Steer ── */
+  function startSoloRun(promptText) {
+    const sess = getCurSess();
+    if (sess.empty) { sess.empty = false; sess.title = promptText.slice(0, 34); }
+    sess.msgs.push({ who: 'user', text: promptText });
+    sess.ctxPct = Math.min(96, (sess.ctxPct || 4) + 6);
+    ui.running = true;
+    ui.runStage = 0;
+    ui.runSteers = [];
+    saveState();
+    renderAll();
+    const wrap = $('#soloScrollWrap');
+    requestAnimationFrame(() => { wrap.scrollTop = wrap.scrollHeight; });
+
+    clearInterval(ui.runTimer);
+    ui.runTimer = setInterval(() => {
+      ui.runStage++;
+      if (ui.runStage >= 3) {
+        clearInterval(ui.runTimer);
+        ui.running = false;
+        const steerNote = ui.runSteers.length ? `\n\n*Đã áp dụng chỉ dẫn lái hướng: "${ui.runSteers.join('; ')}"*` : '';
+        sess.msgs.push({ who: 'bot', text: `Đã phân tích xong yêu cầu trên workspace **${state.activeWorkspaceId}**. Bạn có thể mở nhanh \`.github/workflows/ci.yml\` hoặc \`xtask/src/laws.rs\` để kiểm tra.${steerNote}` });
+        ui.runSteers = [];
+        saveState();
+        renderAll();
+        requestAnimationFrame(() => { wrap.scrollTop = wrap.scrollHeight; });
+        if (ui.queue.length > 0) {
+          const next = ui.queue.shift();
+          setTimeout(() => startSoloRun(next), 350);
+        }
+      } else {
+        renderSolo();
+      }
+    }, 1500);
+  }
+  function stopSoloRun() {
+    clearInterval(ui.runTimer);
+    ui.running = false;
+    toast('Đã dừng lượt đang chạy.');
+    renderSolo();
+  }
+  function injectSteer(txt) {
+    if (!ui.running) { startSoloRun(txt); return; }
+    ui.runSteers.push(txt);
+    toast('Đã lái hướng vào bước tiếp theo.');
+    renderSolo();
+  }
+
+  function sendSolo() {
+    if (ui.running) { stopSoloRun(); return; }
+    const ta = $('#soloInput');
+    let txt = ta.value.trim();
+    const extras = [];
+    if (ui.soloFiles.length) extras.push(`Tệp đính kèm: ${ui.soloFiles.map((f) => '`' + f + '`').join(', ')}`);
+    if (ui.soloCommentRefs.length) extras.push(ui.soloCommentRefs.map((c) => c.detail).join('\n'));
+    if (ui.soloImages.length) extras.push(`Ảnh đính kèm: ${ui.soloImages.map((i) => i.name).join(', ')}`);
+    if (!txt && !extras.length) return;
+    const full = [txt, ...extras].filter(Boolean).join('\n');
+    ta.value = '';
+    ui.soloFiles = [];
+    ui.soloImages = [];
+    ui.soloCommentRefs = [];
+    autoResizeTa(ta);
+    startSoloRun(full);
+  }
+
+  function sendTeam() {
+    const ta = $('#teamInput');
+    let txt = ta.value.trim();
+    if (ui.teamFiles.length) txt = `${txt} (${ui.teamFiles.map((f) => '`' + f + '`').join(', ')})`.trim();
+    if (!txt) return;
+    ta.value = '';
+    ui.teamFiles = [];
+    ui.teamImages = [];
+    autoResizeTa(ta);
+    const room = state.rooms[state.activeRoomId];
+    room.empty = false;
+    room.messages.push({ who: 'user', at: '04:08', text: txt });
+    saveState();
+    renderTeam();
+    const wrap = $('#teamScrollWrap');
+    requestAnimationFrame(() => { wrap.scrollTop = wrap.scrollHeight; });
+  }
+
+  /* ── Images: Drag & Drop + Paste (Ctrl+V) + File Picker ── */
+  function handleIncomingFiles(fileList, target) {
+    [...fileList].forEach((file) => {
+      if (file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const arr = target === 'solo' ? ui.soloImages : ui.teamImages;
+          arr.push({ id: `img-${Date.now()}-${Math.random()}`, name: file.name || 'anh-dan.png', size: file.size || 0, dataUrl: reader.result });
+          renderComposerChips(target);
+        };
+        reader.readAsDataURL(file);
+      } else {
+        const arr = target === 'solo' ? ui.soloFiles : ui.teamFiles;
+        if (!arr.includes(file.name)) arr.push(file.name);
+        renderComposerChips(target);
+      }
+    });
+  }
+  function bindDropAndPaste(shellEl, taEl, target) {
+    shellEl.addEventListener('dragover', (e) => { e.preventDefault(); shellEl.classList.add('is-dragover'); });
+    shellEl.addEventListener('dragleave', () => shellEl.classList.remove('is-dragover'));
+    shellEl.addEventListener('drop', (e) => { e.preventDefault(); shellEl.classList.remove('is-dragover'); if (e.dataTransfer.files.length) handleIncomingFiles(e.dataTransfer.files, target); });
+    taEl.addEventListener('paste', (e) => {
+      const items = [...(e.clipboardData?.items || [])];
+      const imgFiles = items.filter((i) => i.type.startsWith('image/')).map((i) => i.getAsFile()).filter(Boolean);
+      if (imgFiles.length) handleIncomingFiles(imgFiles, target);
+    });
+  }
+  bindDropAndPaste($('#soloComposerShell'), $('#soloInput'), 'solo');
+  bindDropAndPaste($('#teamComposerShell'), $('#teamInput'), 'team');
+
+  $('#hiddenFilePicker').onchange = (e) => {
+    handleIncomingFiles(e.target.files, state.mode === 'team' ? 'team' : 'solo');
+    e.target.value = '';
+  };
+
+  /* ── Command Palette (Ctrl+K) ── */
+  function getPaletteCmds() {
+    const ws = getCurWs();
+    return [
+      { label: 'Mở Tệp & Diff (Tệp)', group: 'Tệp & Diff', fn: () => openDrawer('files') },
+      { label: 'Tìm nội dung workspace (Ctrl+Shift+F)', group: 'Tệp & Diff', fn: () => { state.explorerSearchMode = 'content'; openDrawer('files'); setTimeout(() => $('#fileFilterInput')?.focus(), 80); } },
+      { label: 'Mở Diff 1 cột / 2 cột', group: 'Tệp & Diff', fn: () => { state.diffLayout = state.diffLayout === 'split' ? 'unified' : 'split'; openDrawer('diff'); } },
+      { label: 'Tóm tắt ngữ cảnh (/compact)', group: 'Solo', fn: compactCurrentSession },
+      { label: 'Chuyển sang Solo', group: 'Điều hướng', fn: () => setMode('solo') },
+      { label: 'Chuyển sang Team', group: 'Điều hướng', fn: () => setMode('team') },
+      { label: 'Mở Cài đặt → MCP', group: 'Cài đặt', fn: () => { setMode('settings'); setStab('mcp'); } },
+      { label: 'Đổi giao diện tối / sáng', group: 'Giao diện', fn: () => applyTheme(state.theme === 'dark' ? 'light' : 'dark') },
+      ...Object.keys(ws.files).map((p) => ({ label: p, group: `Tệp · ${ws.name}`, fn: () => openFileTab(p) })),
+    ];
+  }
+  function openPalette() { $('#paletteOverlay').hidden = false; $('#paletteInput').value = ''; ui.palIdx = 0; renderPalette(''); $('#paletteInput').focus(); }
+  function closePalette() { $('#paletteOverlay').hidden = true; }
+  function renderPalette(q) {
+    ui.palHits = getPaletteCmds().filter((c) => c.label.toLowerCase().includes(q.toLowerCase()) || c.group.toLowerCase().includes(q.toLowerCase()));
+    if (ui.palIdx >= ui.palHits.length) ui.palIdx = 0;
+    $('#paletteList').innerHTML = ui.palHits.map((c, i) => `<button data-pidx="${i}" class="w-full px-3 py-2 rounded-lg text-left text-[13px] flex items-center justify-between" style="background:${i === ui.palIdx ? 'var(--accent-soft)' : 'transparent'};color:${i === ui.palIdx ? 'var(--ink)' : 'var(--dim)'}">
+      <span class="truncate">${esc(c.label)}</span><span class="text-[11px] ml-3 flex-none" style="color:var(--faint)">${esc(c.group)}</span>
+    </button>`).join('') || `<div class="p-4 text-center text-[13px]" style="color:var(--faint)">Không tìm thấy kết quả.</div>`;
+    $$('[data-pidx]', $('#paletteList')).forEach((b) => { b.onclick = () => { const c = ui.palHits[+b.dataset.pidx]; closePalette(); if (c) c.fn(); }; });
+  }
+
+  function autoResizeTa(el) { el.style.height = 'auto'; el.style.height = `${Math.min(190, Math.max(54, el.scrollHeight))}px`; }
+
+  function renderAll() {
+    renderHeader();
+    renderSidebar();
+    renderFloatingPill();
+    if (state.mode === 'solo') renderSolo();
+    if (state.mode === 'team') renderTeam();
+    if (state.mode === 'settings') renderSettings();
+    if (state.drawerOpen) renderDrawer();
+  }
+
+  /* ── Global Event Bindings ── */
+  $$('.mode-seg').forEach((b) => { b.onclick = () => setMode(b.dataset.setMode); });
+  $('#openSettingsBtn').onclick = () => setMode('settings');
+  $('#settingsBackBtn').onclick = () => setMode(state.prevMode || 'solo');
+  $('#mobileMenuBtn').onclick = () => $('#sidebar').classList.toggle('is-open');
+  $('#themeBtn').onclick = () => applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+  $('#openDrawerBtn').onclick = () => state.drawerOpen ? closeDrawer() : openDrawer();
+  $('#drawerCloseBtn').onclick = closeDrawer;
+  $('#drawerBackdrop').onclick = closeDrawer;
+  $('#paletteBtn').onclick = openPalette;
+  $$('.dtab-btn').forEach((b) => { b.onclick = () => setDtab(b.dataset.setDtab); });
+  $$('.dsize-btn').forEach((b) => { b.onclick = () => setDrawerPreset(b.dataset.drawerSize); });
+  $$('.team-tab-btn').forEach((b) => { b.onclick = () => setTeamTab(b.dataset.setTab); });
+  $$('.stab-btn').forEach((b) => { b.onclick = () => setStab(b.dataset.setStab); });
+
+  $('#pillViewBtn').onclick = () => { state.activeRoomId = 'ci-logs'; setMode('team'); setTeamTab('chat'); };
+  $('#pillAllowBtn').onclick = () => resolveTeamApproval('approved');
+  $('#pillDenyBtn').onclick = () => resolveTeamApproval('denied');
+
+  $('#rerunBtn').onclick = () => {
+    if (state.mode === 'solo') {
+      state.activeWorkspaceId = 'felinum';
+      state.activeSessionId = 's-ci';
+      const s = getCurSess();
+      s.ciState = state.approvalMode === 'ask' ? 'pending' : 'applied';
+      ui.ciDiffOpen = state.approvalMode === 'ask';
+      saveState();
+      renderAll();
+      toast(state.approvalMode === 'ask' ? 'Đang chờ duyệt thẻ (chế độ Hỏi trước).' : 'Đã chạy lại phiên.');
+    } else if (state.mode === 'team') {
+      const r = state.rooms[state.activeRoomId];
+      r.replayStep = (r.replayStep % 5) + 1;
+      saveState(); renderTeam();
+      toast(`Đã phát lại frame seq ${r.replayStep}.`);
+    }
+  };
+  $('#replayHandoffBtn').onclick = () => {
+    const r = state.rooms[state.activeRoomId];
+    r.replayStep = (r.replayStep % 5) + 1;
+    saveState(); renderTeam();
+    const f = HANDOFF_FRAMES[r.replayStep - 1];
+    toast(`seq ${f.seq}: ${f.label}`);
+  };
+
+  /* Model & Permission dropdowns */
+  $('#modelBtn').onclick = (e) => {
+    e.stopPropagation();
+    const menu = $('#modelMenu');
+    menu.innerHTML = state.providers.map((p) => `<button data-pick-model="${esc(p.model)}" class="w-full px-3 py-2 rounded-lg text-left text-[12.5px] flex items-center justify-between" style="background:${p.model === state.activeModelId ? 'var(--accent-soft)' : 'transparent'}">
+      <span class="mono truncate">${esc(p.model)}</span>
+      <span class="text-[11px] ml-2 flex-none" style="color:${p.price.includes('free') ? 'var(--ok)' : 'var(--faint)'}">${esc(p.price)}</span>
+    </button>`).join('');
+    menu.hidden = !menu.hidden;
+    $$('[data-pick-model]', menu).forEach((b) => { b.onclick = () => { state.activeModelId = b.dataset.pickModel; menu.hidden = true; saveState(); renderHeader(); renderContextRing(); }; });
+  };
+  $('#soloPermBtn').onclick = (e) => {
+    e.stopPropagation();
+    const opts = [
+      ['ask', 'Hỏi trước', 'Mọi chỉnh sửa tệp đều hiện thẻ chờ duyệt.'],
+      ['scope', 'Trong phạm vi', 'Tự duyệt trong workspace đang mở.'],
+      ['full', 'Toàn quyền', 'Tự động áp dụng mà không hỏi lại.'],
+    ];
+    const menu = $('#soloPermMenu');
+    menu.innerHTML = opts.map(([k, title, desc]) => `<button data-pick-perm="${k}" class="w-full px-3 py-2 rounded-lg text-left" style="background:${state.approvalMode === k ? 'var(--accent-soft)' : 'transparent'}">
+      <div class="text-[12.5px] font-semibold">${title}</div><div class="text-[11.5px]" style="color:var(--dim)">${desc}</div>
+    </button>`).join('');
+    menu.hidden = !menu.hidden;
+    $$('[data-pick-perm]', menu).forEach((b) => { b.onclick = () => { state.approvalMode = b.dataset.pickPerm; menu.hidden = true; saveState(); renderSolo(); }; });
+  };
+
+  $('#ctxRingBtn').onclick = (e) => { e.stopPropagation(); renderContextRing(); $('#ctxPop').hidden = !$('#ctxPop').hidden; };
+  $('#soloAttachBtn').onclick = () => $('#hiddenFilePicker').click();
+  $('#teamAttachBtn').onclick = () => $('#hiddenFilePicker').click();
+  $('#soloSendBtn').onclick = sendSolo;
+  $('#teamSendBtn').onclick = sendTeam;
+  $('#soloQueueBtn').onclick = () => { const t = $('#soloInput').value.trim(); if (!t) return; ui.queue.push(t); $('#soloInput').value = ''; autoResizeTa($('#soloInput')); renderQueueBar(); updateRunControls(); };
+  $('#soloSteerBtn').onclick = () => { const t = $('#soloInput').value.trim(); if (!t) return; $('#soloInput').value = ''; autoResizeTa($('#soloInput')); injectSteer(t); updateRunControls(); };
+
+  $('#soloInput').addEventListener('input', (e) => { autoResizeTa(e.target); updateRunControls(); updateAutocomplete('solo'); });
+  $('#teamInput').addEventListener('input', (e) => { autoResizeTa(e.target); updateAutocomplete('team'); });
+  [['solo', $('#soloInput'), sendSolo], ['team', $('#teamInput'), sendTeam]].forEach(([target, el, sender]) => {
+    el.addEventListener('keydown', (e) => {
+      const menu = target === 'solo' ? $('#soloAcMenu') : $('#teamAcMenu');
+      if (!menu.hidden && ui.acItems.length) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); ui.acIdx = (ui.acIdx + 1) % ui.acItems.length; updateAutocomplete(target); return; }
+        if (e.key === 'ArrowUp')   { e.preventDefault(); ui.acIdx = (ui.acIdx - 1 + ui.acItems.length) % ui.acItems.length; updateAutocomplete(target); return; }
+        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); applyAutocompleteItem(target, ui.acItems[ui.acIdx]); return; }
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sender(); }
+      else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sender(); }
+    });
+  });
+
+  $$('[data-quick-prompt]').forEach((b) => { b.onclick = () => { $('#soloInput').value = b.dataset.quickPrompt; sendSolo(); }; });
+
+  /* Delegated clicks */
+  document.addEventListener('click', (e) => {
+    const fileBtn = e.target.closest('[data-open-file]');
+    if (fileBtn) { openFileTab(fileBtn.dataset.openFile); return; }
+    if (e.target.closest('[data-open-explorer]')) { openDrawer('files'); return; }
+    if (e.target.closest('[data-close-modal]')) { closeModal(); return; }
+    const rmFile = e.target.closest('[data-rm-file]');
+    if (rmFile) { const [t, i] = rmFile.dataset.rmFile.split(':'); (t === 'solo' ? ui.soloFiles : ui.teamFiles).splice(+i, 1); renderComposerChips(t); return; }
+    const rmCref = e.target.closest('[data-rm-cref]');
+    if (rmCref) { ui.soloCommentRefs.splice(+rmCref.dataset.rmCref, 1); renderComposerChips('solo'); return; }
+    const rmImg = e.target.closest('[data-rm-img]');
+    if (rmImg) { const [t, i] = rmImg.dataset.rmImg.split(':'); (t === 'solo' ? ui.soloImages : ui.teamImages).splice(+i, 1); renderComposerChips(t); return; }
+    const pvImg = e.target.closest('[data-preview-img]');
+    if (pvImg) {
+      const [t, i] = pvImg.dataset.previewImg.split(':');
+      const img = (t === 'solo' ? ui.soloImages : ui.teamImages)[+i];
+      if (img) openModal(`<img src="${img.dataUrl}" alt="${esc(img.name)}" class="w-full max-h-[70vh] object-contain rounded-lg mb-3" /><div class="flex justify-between items-center text-[12.5px]"><span class="truncate">${esc(img.name)}</span><button data-close-modal class="h-7 px-3 rounded border" style="border-color:var(--line)">Đóng</button></div>`, '680px');
+      return;
+    }
+    if (!e.target.closest('#modelMenu') && !e.target.closest('#modelBtn')) $('#modelMenu').hidden = true;
+    if (!e.target.closest('#soloPermMenu') && !e.target.closest('#soloPermBtn')) $('#soloPermMenu').hidden = true;
+    if (!e.target.closest('#ctxPop') && !e.target.closest('#ctxRingBtn')) $('#ctxPop').hidden = true;
+    if (!e.target.closest('#empPopover') && !e.target.closest('[data-emp]')) $('#empPopover').hidden = true;
+  });
+
+  $('#modalOverlay').addEventListener('click', (e) => { if (e.target.id === 'modalOverlay') closeModal(); });
+  $('#paletteOverlay').addEventListener('click', (e) => { if (e.target.id === 'paletteOverlay') closePalette(); });
+  $('#paletteInput').addEventListener('input', (e) => { ui.palIdx = 0; renderPalette(e.target.value); });
+  $('#paletteInput').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); ui.palIdx = (ui.palIdx + 1) % Math.max(1, ui.palHits.length); renderPalette(e.target.value); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); ui.palIdx = (ui.palIdx - 1 + Math.max(1, ui.palHits.length)) % Math.max(1, ui.palHits.length); renderPalette(e.target.value); }
+    else if (e.key === 'Enter' && ui.palHits[ui.palIdx]) { e.preventDefault(); const c = ui.palHits[ui.palIdx]; closePalette(); c.fn(); }
+  });
+
+  /* ── Global Shortcuts & Layered Esc Stack ── */
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') { e.preventDefault(); state.explorerSearchMode = 'content'; openDrawer('files'); setTimeout(() => $('#fileFilterInput')?.focus(), 80); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') { e.preventDefault(); state.drawerOpen ? closeDrawer() : openDrawer('files'); return; }
+    if (e.key === 'Escape') {
+      // Layer 1: Popups / dropdowns / autocomplete
+      if (!$('#soloAcMenu').hidden || !$('#teamAcMenu').hidden || !$('#modelMenu').hidden || !$('#soloPermMenu').hidden || !$('#ctxPop').hidden || !$('#empPopover').hidden) {
+        $('#soloAcMenu').hidden = true; $('#teamAcMenu').hidden = true; $('#modelMenu').hidden = true; $('#soloPermMenu').hidden = true; $('#ctxPop').hidden = true; $('#empPopover').hidden = true;
+        return;
+      }
+      // Layer 2: Command Palette or Modal
+      if (!$('#paletteOverlay').hidden) { closePalette(); return; }
+      if (ui.modalOpen) { closeModal(); return; }
+      // Layer 3: Slide-over Drawer
+      if (state.drawerOpen) { closeDrawer(); return; }
+      // Layer 4: Stop active running turn
+      if (ui.running) { stopSoloRun(); return; }
+    }
+  });
+
+  /* Boot */
+  setMode(state.mode);
+  if (state.drawerOpen) openDrawer(state.drawerTab);
+})();
+</script>
+</body>
+</html>

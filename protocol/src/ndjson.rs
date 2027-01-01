@@ -5,6 +5,9 @@
 
 use std::fmt;
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
 use crate::event::{Event, Frame, SCHEMA_VERSION};
 
 /// Why a whole event could not be written.
@@ -13,7 +16,7 @@ pub struct EncodeError(serde_json::Error);
 
 impl fmt::Display for EncodeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "event did not serialize: {}", self.0)
+        write!(f, "frame did not serialize: {}", self.0)
     }
 }
 
@@ -53,15 +56,27 @@ impl fmt::Display for DecodeError {
 
 impl std::error::Error for DecodeError {}
 
-/// Write one event as a single frame, newline included.
-pub fn encode_line(event: &Event) -> Result<Vec<u8>, EncodeError> {
+/// Write one object as a single frame, newline included. Anything that travels as a `Frame` goes
+/// through here, so a card and an event cannot end up with different framing rules.
+pub fn encode_frame<T: Serialize>(payload: &T) -> Result<Vec<u8>, EncodeError> {
     let mut bytes = serde_json::to_vec(&Frame {
         v: SCHEMA_VERSION,
-        event,
+        event: payload,
     })
     .map_err(EncodeError)?;
     bytes.push(b'\n');
     Ok(bytes)
+}
+
+/// Write one event as a single frame, newline included.
+pub fn encode_line(event: &Event) -> Result<Vec<u8>, EncodeError> {
+    encode_frame(event)
+}
+
+/// Read one standalone frame. A stream reader keeps its own line counter; a caller holding a single
+/// line is on line 1 by definition.
+pub fn decode_frame<T: DeserializeOwned>(text: &str) -> Result<T, DecodeError> {
+    frame_at(text, 1)
 }
 
 /// Turns a byte stream into events, holding whatever sits after the last newline.
@@ -98,7 +113,7 @@ impl Decoder {
             if text.trim().is_empty() {
                 continue;
             }
-            events.push(decode_frame(text, number)?);
+            events.push(frame_at(text, number)?);
         }
         Ok(events)
     }
@@ -128,8 +143,8 @@ pub fn decode_all(bytes: &[u8]) -> Result<Vec<Event>, DecodeError> {
     Ok(events)
 }
 
-fn decode_frame(text: &str, number: usize) -> Result<Event, DecodeError> {
-    let frame: Frame<Event> = serde_json::from_str(text).map_err(|why| DecodeError::Malformed {
+fn frame_at<T: DeserializeOwned>(text: &str, number: usize) -> Result<T, DecodeError> {
+    let frame: Frame<T> = serde_json::from_str(text).map_err(|why| DecodeError::Malformed {
         line: number,
         message: why.to_string(),
     })?;
