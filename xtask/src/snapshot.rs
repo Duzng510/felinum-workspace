@@ -6,7 +6,7 @@ use std::process::Command;
 
 use serde::Deserialize;
 
-use crate::laws::scanned_tree;
+use crate::laws::{counted_tree, scanned_tree};
 
 pub const REGISTRY_PATH: &str = "docs/TASKS.md";
 
@@ -78,7 +78,7 @@ pub fn collect(root: &Path) -> Snapshot {
     snap.repo_files = files;
 
     for path in &snap.repo_files {
-        if !path.ends_with(".rs") || !scanned_tree(path) {
+        if !path.ends_with(".rs") || !(scanned_tree(path) || counted_tree(path)) {
             continue;
         }
         let content = match fs::read_to_string(root.join(path)) {

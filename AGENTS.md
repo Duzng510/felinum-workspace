@@ -118,7 +118,8 @@ target, so it stays clean; the scanner's own fixtures are assembled so the scan 
 
 Owner yes recorded via `docs/SPEC.md` §1:
 
-- Rust: `serde`, `serde_json` (`preserve_order`) — both live in `xtask` since the gate reads `cargo metadata`;
+- Rust: `serde`, `serde_json` (`preserve_order`) — `xtask` reads `cargo metadata` with them and `protocol`
+  frames the wire with them;
   `libc`, `rusqlite` (`bundled`), `rustls`, `ring`,
   `webpki-roots`, `regex`, `rayon`, `ignore`, `globset`, `zip`, `quick-xml`, `notify`, `keyring`
   (Secret Service), `tauri`, `tauri-plugin-dialog`, `tauri-plugin-single-instance`. Forbidden: `windows-sys`.
