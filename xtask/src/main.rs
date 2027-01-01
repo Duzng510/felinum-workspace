@@ -4,6 +4,7 @@ mod gate;
 mod laws;
 mod licences;
 mod registry;
+mod secrets;
 mod snapshot;
 
 use std::path::Path;
@@ -33,19 +34,10 @@ fn report_laws() -> ExitCode {
     }
     println!("declared tests: {}", laws::count_tests_in(&snap.sources));
     for law in laws::LAWS {
-        let status = laws::effective_status(law, &snap);
-        println!(
-            "{} | owner {} | effective {} | red cases {}",
-            law.name,
-            law.owner_row,
-            status,
-            law.reds.len()
-        );
-        if status == "OK" {
-            for finding in (law.check)(&snap) {
-                println!("  - {finding}");
-            }
-        }
+        report_unit(law.name, law.owner_row, law.check, law.reds, &snap);
+    }
+    for scan in secrets::SCANS {
+        report_unit(scan.name, scan.owner_row, scan.check, scan.reds, &snap);
     }
     for error in &snap.gather_errors {
         eprintln!("gather: {error}");
@@ -54,6 +46,25 @@ fn report_laws() -> ExitCode {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
+    }
+}
+
+fn report_unit(
+    name: &str,
+    owner_row: &str,
+    run: laws::Check,
+    reds: &'static [laws::RedCase],
+    snap: &snapshot::Snapshot,
+) {
+    let status = laws::row_status(owner_row, snap);
+    println!(
+        "{name} | owner {owner_row} | effective {status} | red cases {}",
+        reds.len()
+    );
+    if status == "OK" {
+        for finding in run(snap) {
+            println!("  - {finding}");
+        }
     }
 }
 

@@ -1,0 +1,21 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add the components the gate drives
+        run: rustup component add clippy rustfmt
+
+      - name: cargo run -p xtask -- verify
+        run: cargo run -p xtask -- verify

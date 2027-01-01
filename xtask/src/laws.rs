@@ -248,17 +248,17 @@ fn plant_missing_licence(snap: &mut Snapshot) {
     });
 }
 
-/// A law is enforceable only once its owner row reads DONE in the registry; before that the gate
+/// A check is enforceable only once its owner row reads DONE in the registry; before that the gate
 /// prints the skip reason that names the row, never a PASS.
-pub fn effective_status(law: &Law, snap: &Snapshot) -> String {
+pub fn row_status(owner_row: &str, snap: &Snapshot) -> String {
     let enforceable = snap
         .registry_text
         .as_deref()
-        .is_some_and(|text| registry::status_of(text, law.owner_row).as_deref() == Some("DONE"));
+        .is_some_and(|text| registry::status_of(text, owner_row).as_deref() == Some("DONE"));
     if enforceable {
         "OK".to_string()
     } else {
-        format!("{} chưa DONE", law.owner_row)
+        format!("{owner_row} chưa DONE")
     }
 }
 

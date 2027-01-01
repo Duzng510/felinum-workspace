@@ -1,8 +1,8 @@
 | ID | Task | Status | Notes/PR |
 |---|---|---|---|
 | T001 | Governance scaffold: AGENTS, HOUSE_RULES copy, README, CONTRIBUTING, LICENSE ARR, registry, workspace + xtask skeleton, Cargo.lock | DONE | PR #1 |
-| T002 | xtask verify/laws: laws #4 #5 #8 #14, verdict and exit-code contract | DOING | PR #2 |
-| T003 | CI workflow ci.yml: single required verify job, same gate command as local | TODO |  |
+| T002 | xtask verify/laws: laws #4 #5 #8 #14, verdict and exit-code contract | DONE | PR #2 |
+| T003 | CI workflow ci.yml: single required verify job, same gate command as local | DOING | PR #3 |
 | T004 | protocol: event types, NDJSON, golden-byte parity, fixtures/protocol | TODO |  |
 | T005 | HandoffCard + TeamPlanDag + lease/cap types; docs/orchestration.md | TODO |  |
 | T006 | Clone desktop/ from prototype: Vite + React 19 + TS + Tailwind v4, mock typed via ts-types, law #12 theme pin | TODO |  |
