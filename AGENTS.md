@@ -102,6 +102,17 @@ Runtime paths:
   `timeout 130 cargo run --release -p fuzz -- --seeds-only`.
 - Node is a prerequisite only for the frontend gate step from T006.
 
+## Secret and machine-path scan (L17)
+
+Scope is the **full tracked tree read from the working tree** (`git ls-files` and each entry's contents),
+not the PR diff — a leak that predates the branch still fails. It runs inside `cargo run -p xtask -- verify`
+so CI and local use one command (L03), and the `verify` job runs on every PR and every push to `main`.
+Checks: `secrets` (provider/forge token markers followed by a token-sized body, secret-word assignments,
+private-key blocks) and `machine-paths` (`/home/`, `/Users/`, `/mnt/c/`, `/tmp/`, `/var/tmp/`,
+`/private/tmp/`, `C:\`, a tracked `.env` or `.env.*` other than `.env.example`, and a `../` run deeper than
+the file's own directory depth). Law prose that quotes a prefix with an ellipsis (`/home/...`) names no
+account and stays clean; the scanner's own fixtures are assembled so the scan passes on itself.
+
 ## Dependency yes log
 
 Owner yes recorded via `docs/SPEC.md` §1:
@@ -151,4 +162,9 @@ reason in this section's exceptions list below.
 
 ## Exceptions
 
-- None.
+- The secret scan covers the raw forms only (markers, assignments, key blocks). Compacted, base64 and
+  wrapped forms are not detected yet; `docs/SPEC.md` §T014 defers them and T017 closes the gap by opening
+  all four forms.
+- A tracked file that is not valid UTF-8 cannot be scanned for text patterns. The gate does not hide it:
+  the `snapshot` line reports the count as `not scannable as text`, and the gap closes with the same T017
+  row that adds the byte-level forms.
