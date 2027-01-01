@@ -90,8 +90,10 @@ Runtime paths:
 
 ## Commands
 
-- `cargo run -p xtask -- verify` — the gate verdict (skeleton until T002).
-- `cargo run -p xtask -- laws [--write]` — machine laws only / rewrite catalog pins.
+- `cargo run -p xtask -- verify` — the gate verdict: one line per check, then `GATE: PASS|FAIL`, exit 0 pass,
+  1 fail, 2 `GATE: SKIP (pre-init)`.
+- `cargo run -p xtask -- laws` — each law with its owner row and effective status (`OK`, or the skip reason
+  naming the row). Catalog-pin rewriting (`--write`) lands with the catalog law.
 - `cargo run -p xtask -- build-sidecar --stage --release` — stdout is only the absolute executable path (T034).
 - `cargo run -p xtask -- wire-corpus <backend>` (T014), `platform-counts <crate>` (T039),
   `ts-types [--check]` (T006).
@@ -104,7 +106,8 @@ Runtime paths:
 
 Owner yes recorded via `docs/SPEC.md` §1:
 
-- Rust: `serde`, `serde_json` (`preserve_order`), `libc`, `rusqlite` (`bundled`), `rustls`, `ring`,
+- Rust: `serde`, `serde_json` (`preserve_order`) — both live in `xtask` since the gate reads `cargo metadata`;
+  `libc`, `rusqlite` (`bundled`), `rustls`, `ring`,
   `webpki-roots`, `regex`, `rayon`, `ignore`, `globset`, `zip`, `quick-xml`, `notify`, `keyring`
   (Secret Service), `tauri`, `tauri-plugin-dialog`, `tauri-plugin-single-instance`. Forbidden: `windows-sys`.
 - Frontend runtime: `@tauri-apps/api`, `react`, `react-dom`, `mammoth`, `prismjs`, `xlsx`.
