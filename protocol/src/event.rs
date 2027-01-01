@@ -7,8 +7,9 @@ use serde_json::Value;
 /// at: `Frame` reads it before the event itself is decoded.
 pub const SCHEMA_VERSION: u32 = 1;
 
-/// One NDJSON frame: the schema version plus the event, flattened into the same JSON object.
-/// `Frame<&Event>` is what gets written; `Frame<Event>` is what comes back from a reader.
+/// One NDJSON frame: the schema version plus the payload, flattened into the same JSON object.
+/// `Frame<&T>` is what gets written; `Frame<T>` is what comes back from a reader. `v` is read before
+/// the payload, so a stream of events and a lone handoff object refuse the same way.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Frame<T> {
     pub v: u32,
