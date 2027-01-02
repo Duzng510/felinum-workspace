@@ -13,7 +13,8 @@ page is where a driver's behaviour is recorded.
 
 ## OpenCode
 
-Measured 2027-01-02, on `OpenCode 2.5.1`, from one real turn.
+Measured 2027-01-02, on `OpenCode 2.5.1`, from two real turns of one work-unit: the first through a
+hand-written probe, the second through the sidecar binary this repository builds.
 
 | | |
 |---|---|
@@ -168,6 +169,64 @@ absolute path does not belong in tracked content. Timestamps are seconds from th
 
 Reproducing the handshake alone costs nothing and needs no prompt: start the driver, send `initialize`,
 and stop. Reproducing a turn spends quota, which is the owner's call per row.
+
+### The same work-unit driven by the sidecar binary
+
+The capture above makes the wire its subject. This one makes the product its subject: the binary this
+repository builds, at commit `41284e1`, with the driver named by `--program` because `PATH` does not carry
+it.
+
+```text
+cargo build -p runtime --bin felinum-sidecar
+target/debug/felinum-sidecar --backend opencode --program <bundle> <workdir>
+```
+
+One prompt, authorized by the owner, on the same free-tier model at a stated cost of `0`. The tree held
+three entries — `alpha.txt`, `beta.txt`, `gamma/` — which is what makes the answer checkable against the
+filesystem rather than against the driver's own confidence. The session id, the working directory and the
+bundle path are written as `<session>`, `<workdir>` and `<bundle>`: the first is per-run, the other two are
+machine facts.
+
+| When | What the terminal shows |
+|---|---|
+| 2 s | `ready · OpenCode 2.5.1 · acp/1 · hồ sơ <session> · model=opencode/deepseek-v4.1-flash-free · effort=default · mode=build` |
+| 4 s | `· an update this build does not carry: available_commands_update` |
+| 4 s | `· title: Đếm mục trong thư mục hiện tại` |
+| 4–7 s | six `· reasoning:` entries |
+| 7 s | `· đang chạy shell {"cwd":"<workdir>"}` |
+| 72 s | `· shell: xong — alpha.txt beta.txt gamma` |
+| 72–74 s | the answer, then `· context 5324 of 200000`, then `— xong · 72s · 10571 token` |
+| 75 s | `/quit` → `— tạm biệt`; exit code `0`, stderr empty, one second after the input end closed |
+
+The answer closed with `Tổng cộng: **3 mục**.`, the count is right, and the driver ran exactly one `ls`.
+
+**What this second turn changes about the findings above.**
+
+- **Nothing had to be loosened.** Across 27 lines of output there is no `!!` line, no protocol error and no
+  refusal. The guards a scripted driver pins held against the real one, and no test was edited to make this
+  run pass.
+- **Finding 1 reproduced.** No `session/request_permission` arrived for a shell command in either turn, so
+  the approval path is still untested against this backend.
+- **Finding 3 has a wider edge than the tool line.** The `· đang chạy shell` line quoted
+  `{"cwd":"<workdir>"}` while the command itself appeared only in the result line, so echoing `rawInput`
+  echoes whatever the driver chose to put there — on this driver, a directory name of this machine. Nothing
+  in this repository stores it; it crossed the terminal and no further.
+- **A chunk's text carries its own line breaks.** Thirteen of those 27 lines are continuations inside one
+  chunk rather than events of their own, so a `· reasoning:` entry can occupy several terminal lines. That is
+  the difference between an event and a line: the framed contract keeps one event per line and escapes what
+  is inside it, and only the REPL renders the break.
+- **`session/new` answered in 2 s here against 5.4 s in the probe capture** — a warm driver, not a different
+  protocol. It is recorded because nothing in this build puts a ceiling on the handshake: the sidecar waits
+  on the read, so the spread is a fact about the driver and not a margin anybody measured.
+- **`used` and `totalTokens` are not the same number** (5324 against 10571), which is the pair finding 4
+  keeps apart: context is what the session occupies, tokens is what the turn reported.
+- **A driver can attach to a daemon instead of being the whole process tree.** `opencode-cli serve --service`
+  was already running three hours and seventeen minutes before this turn, and the turn joined it rather than
+  starting it. The ACP child itself was gone one second after the write end of its input closed. Whether a
+  detached daemon of this driver is reached by a group stop is **unobserved** — this run did not create one,
+  so it cannot answer that, and it is a question for the row that cancels a turn mid-flight.
+
+Reproducing this turn spends a prompt exactly as the first one did.
 
 ### What this section does not cover
 
