@@ -6,8 +6,8 @@
 //! read red on their own line. The pin is a lockfile for the palette: `theme-pin --write` is the only
 //! thing that rewrites it, and the gate never does.
 
-use crate::sha256::sha256_hex;
 use crate::snapshot::{Snapshot, SourceFile};
+use protocol::sha256::sha256_hex;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::ExitCode;

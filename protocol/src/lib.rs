@@ -15,6 +15,7 @@ pub mod golden;
 pub mod handoff;
 pub mod ndjson;
 pub mod record;
+pub mod sha256;
 
 pub use event::{Event, Frame, LogLevel, Outcome, SCHEMA_VERSION, ToolStatus};
 pub use golden::{EDGE_CASES, HAPPY_PATH};
