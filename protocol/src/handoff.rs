@@ -74,7 +74,6 @@ pub enum Lane {
 }
 
 /// Whether a path jail backs the write surface.
-/// Whether a path jail backs the write surface.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Jail {
