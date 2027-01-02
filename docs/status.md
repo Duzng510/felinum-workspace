@@ -529,3 +529,30 @@ the sidecar, 108 in `xtask`), 86 tracked files, 96 files on disk, 33 Rust source
 `protocol` on its own with `serde` + `serde_json` as its only dependencies, `desktop` production build at
 326.1 KiB for its largest asset. These are the numbers a later row has to move, not targets — none of them is
 a threshold anything enforces.
+
+## 9. Follow-ups after PR #12 (head 450829a)
+
+Three things the row proved without settling. Each rests on a measurement taken on this machine, and none of
+them is a threshold anything enforces.
+
+1. **The stop ladder's first rung is not pinned at its own layer.** `supervisor/src/child.rs:204`
+   (`a_child_that_answers_the_ask_needs_no_second_rung`) asserts `Stopped::Terminated { code: None }` at
+   line 208, and a rung records *where a death was confirmed* rather than which signal was sent — so sending
+   the end instead of the request at that rung leaves the assertion satisfied. A mutation plant proved it:
+   the swap kept the test green. The guarantee is currently pinned one layer up, in `runtime`'s sidecar
+   test, where the scripted driver answers the ask with its own exit code and `code: Some(0)` is the
+   witness. A direct proof inside `supervisor` still has to be written.
+2. **Cancel mid-turn against a driver that joins a daemon.** Closing the child's input ended the ACP process
+   about a second later in both captures, and the group stop was never exercised against a detached
+   descendant: `opencode-cli serve --service` was already running three hours and seventeen minutes before
+   the measured turn, which attached to it rather than starting it. Whether a group stop reaches a daemon
+   the driver puts in its own session is unobserved, and it belongs to the row that cancels a turn
+   mid-flight.
+3. **No ceiling on the handshake, and no bounded timeout in the harness.** `Live::open` (`runtime/src/serve.rs:111`)
+   blocks on the read with no deadline, so a driver that answers `initialize` slowly holds the session open
+   indefinitely. The only field marks are `session/new` at 2 s warm and 5.4 s cold, and one counting turn
+   that took 72 s end to end with its shell call spanning 7 s to 72 s and 10571 tokens reported. **No ceiling
+   is chosen: the number stays `SKIP (chưa đo)`, and the `sh` fixture's speed is not a substitute for a
+   measured one.** Related and separate: the test harness has no wall of its own, which is why a plant that
+   removed the end-of-input check spun on a closed pipe for 31 minutes before it was killed. A bounded
+   timeout makes that class of regression fail in seconds instead of hanging a CI job.
