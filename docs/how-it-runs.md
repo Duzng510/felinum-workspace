@@ -136,6 +136,12 @@ The locks go with it: `flock` lives on the open file description and the kernel 
 death. Nothing reads a lock file to decide whether a sidecar is alive, and nothing has to remember to
 clean one up.
 
+The boundary of that promise is a fork, not a process. A fork of the holder that has not reached its
+`exec` yet carries the same descriptor, and the claim stays alive until that copy closes — so a release
+at shutdown can be a heartbeat slower than the `close` that caused it. The lock file is opened
+close-on-exec, which is what bounds the window to the space between `fork` and `exec` rather than the
+lifetime of whatever the child goes on to run.
+
 The children do not go with it. A group makes a child stoppable; it does not make it self-cleaning. If
 the sidecar is killed without running the ladder, its children keep running in a group nobody signals, and
 the only handle left is the group id — the same number as the child's pid. Nothing walks those groups

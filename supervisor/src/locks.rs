@@ -159,7 +159,7 @@ fn acquire(path: &Path) -> Result<Lock, LockError> {
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use super::{LockError, acquire, instance_in, workspace_in};
 
@@ -191,7 +191,21 @@ mod tests {
         let state = scratch("released");
         let held = instance_in(&state).expect("the first holder takes the lock");
         drop(held);
-        let again = instance_in(&state).expect("a released lock is free");
+        // Closing the descriptor is the release, and the kernel honours it — but a fork made anywhere in this
+        // process has already copied that descriptor, and a copy keeps the claim alive until the child after
+        // it reaches its exec. Other tests in this binary spawn children, so the first acquire can arrive
+        // while such a copy is still open. The wait is for those copies to close, never for the lock to be
+        // given up: a lock that stayed held is the failure this test exists to report.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let again = loop {
+            match instance_in(&state) {
+                Ok(lock) => break lock,
+                Err(_) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(10))
+                }
+                Err(error) => panic!("a released lock stayed held: {error}"),
+            }
+        };
         assert_eq!(again.path(), state.join("instance.lock").as_path());
         std::fs::remove_dir_all(&state).expect("scratch cleaned");
     }
