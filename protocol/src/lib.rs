@@ -14,6 +14,7 @@ pub mod event;
 pub mod golden;
 pub mod handoff;
 pub mod ndjson;
+pub mod record;
 
 pub use event::{Event, Frame, LogLevel, Outcome, SCHEMA_VERSION, ToolStatus};
 pub use golden::{EDGE_CASES, HAPPY_PATH};
@@ -24,6 +25,7 @@ pub use handoff::{
 pub use ndjson::{
     DecodeError, Decoder, EncodeError, decode_all, decode_frame, encode_frame, encode_line,
 };
+pub use record::{RecordError, SessionRecord, Timing};
 
 /// What the native lane may answer for itself. Handoff approval is a separate axis: this decides
 /// whether a tool call inside a turn needs an answer, the approved plan revision decides whether a

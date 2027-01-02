@@ -65,7 +65,14 @@ export function ciTurn(): WireFrame[] {
   ]) {
     frames.push(frame({ type: "text_delta", turn_id: turn, text }));
   }
-  frames.push(frame({ type: "turn_finished", turn_id: turn, outcome: "completed" }));
+  frames.push(
+    frame({
+      type: "turn_finished",
+      turn_id: turn,
+      outcome: "completed",
+      timing: { seconds: 41, tokens: 2_600, credits: null },
+    }),
+  );
   frames.push(frame({ type: "stream_closed", outcome: "completed" }));
   return frames;
 }
@@ -93,7 +100,14 @@ export function echoTurn(prompt: string): WireFrame[] {
       turn_id: turn,
       text: `(mock) Nhận yêu cầu: ${prompt}\n\nBản clone này chưa nối sidecar — câu trả lời sẽ tới từ NDJSON khi wire thật chạy.`,
     }),
-    frame({ type: "turn_finished", turn_id: turn, outcome: "completed" }),
+    frame({
+      type: "turn_finished",
+      turn_id: turn,
+      outcome: "completed",
+      // Reported as nothing measured on purpose: a local run answers in seconds at best, and the
+      // pane has to render that state too.
+      timing: { seconds: null, tokens: null, credits: null },
+    }),
     frame({ type: "stream_closed", outcome: "completed" }),
   ];
 }

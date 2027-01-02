@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { foldTurn, isRunning, stepsHeading } from "../adapter/fold";
+import { foldTurn, isRunning, stepsHeading, timingLine } from "../adapter/fold";
 import type { Block, Step } from "../adapter/fold";
 import type { PatchCall } from "../adapter/mock";
 import { STAGE_LABELS } from "../data/mock";
@@ -146,10 +146,18 @@ function BlockView({
           <RichText text={block.text} />
         </p>
       );
-    case "finished":
-      return running && last ? null : (
-        <div className="mono text-[11px] text-faint">lượt kết thúc · {block.outcome}</div>
+    case "finished": {
+      if (running && last) {
+        return null;
+      }
+      const cost = timingLine(block.timing);
+      return (
+        <div className="mono text-[11px] text-faint">
+          lượt kết thúc · {block.outcome}
+          {cost === "" ? "" : ` · ${cost}`}
+        </div>
       );
+    }
   }
 }
 

@@ -176,7 +176,8 @@ Mỗi check chỉ có **ba trạng thái**: `PASS`, `FAIL`, `SKIP (<reason>)` (v
 | `EGRESS_TOOLS` | hằng số trong `tool-runtime`, danh sách **tool mà chính sidecar dial ra ngoài**, không phải một con số: ba tên ở T025 (`fetch` · `web_search` · `youtube_latest`) và T035 thêm `browse` vào **cùng commit** hạ tool đó — `browse` có mặt ở đây vì sidecar tự fetch rồi mới serve loopback, port loopback là bước nhảy thứ hai chứ không phải nguồn egress. Danh sách **không** gồm tiến trình con do `run_command` sinh: lệnh của user thoát theo luật sandbox/lệnh riêng, không đi qua catalog này | T025 · T035 |
 | `TOOLS_JSON` | catalog trong `tool-runtime` | T018 |
 | `list_cloud_models` | hàm adapter trong `provider-plane` — tên wire-call thật phải lấy từ capture, đừng đoán endpoint | T021 |
-| `protocol::Timing` | type trong `protocol/src/` | T009 |
+| `protocol::Timing` | type trong `protocol/src/record.rs` — chỗ dùng thật là `Event::TurnFinished` và `SessionRecord.timing`, cả hai cùng một khuôn đo | T009 |
+| `protocol::SessionRecord` | type trong `protocol/src/record.rs`, validate bằng luật của `handoff.rs`; schema store tương ứng nằm ở `docs/status.md` §1, DB thật hạ ở row store | T009 · T014 |
 | `HandoffCard` · `TeamPlanDag` · `HandoffObject` | type trong `protocol/src/handoff.rs`; `HandoffObject::decode` là ng vào wire, law #13 gọi lại đúng ba hàm `validate`/`covers` chứ không tự viết luật thứ hai | T005 · T007 |
 | `HANDOFF_TREE` · `PROMPT_SURFACES` | hai danh sách đóng trong `xtask/src/handoff.rs`: cây fixture luật đọc (`fixtures/protocol`) và bề mặt text nạp cho model (`skills`, `mcp`). Hai cây sau **chưa tồn tại trên đĩa** nên nửa prompt-text chỉ đỏ được nhờ ca cấy; nó cắn thật từ row hạ `skills/` (T028) và `mcp/` (T036) | T007 |
 | `ApprovalMode` | enum trong `protocol/src/lib.rs` (§5 đã nêu) | T005 |

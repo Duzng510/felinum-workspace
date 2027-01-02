@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use protocol::event::{Event, Frame, LogLevel, Outcome, SCHEMA_VERSION, ToolStatus};
 use protocol::golden::{EDGE_CASES, HAPPY_PATH};
 use protocol::ndjson::{decode_all, encode_line};
+use protocol::record::Timing;
 
 fn fixture_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/protocol")
@@ -62,6 +63,11 @@ fn happy_path() -> Vec<Event> {
         Event::TurnFinished {
             turn_id: "t-1".to_string(),
             outcome: Outcome::Completed,
+            timing: Timing {
+                seconds: Some(12),
+                tokens: Some(3_400),
+                credits: None,
+            },
         },
         Event::StreamClosed {
             outcome: Outcome::Completed,
@@ -119,6 +125,7 @@ fn edge_cases() -> Vec<Event> {
         Event::TurnFinished {
             turn_id: "t-2".to_string(),
             outcome: Outcome::Cancelled,
+            timing: Timing::default(),
         },
         Event::StreamClosed {
             outcome: Outcome::Failed,
@@ -286,6 +293,8 @@ fn every_event_variant_and_enum_spelling_appears_in_a_golden() {
         "\"outcome\":\"completed\"",
         "\"outcome\":\"cancelled\"",
         "\"outcome\":\"failed\"",
+        "\"timing\":{\"seconds\":12,\"tokens\":3400,\"credits\":null}",
+        "\"timing\":{\"seconds\":null,\"tokens\":null,\"credits\":null}",
     ] {
         assert!(
             wire.contains(spelling),

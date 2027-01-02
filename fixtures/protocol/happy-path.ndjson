@@ -5,5 +5,5 @@
 {"v":1,"type":"tool_call","turn_id":"t-1","call_id":"c-1","tool":"list_dir","args":{"path":"protocol/src"}}
 {"v":1,"type":"tool_result","turn_id":"t-1","call_id":"c-1","tool":"list_dir","status":"completed","summary":"3 files"}
 {"v":1,"type":"log","turn_id":null,"level":"info","message":"workspace opened"}
-{"v":1,"type":"turn_finished","turn_id":"t-1","outcome":"completed"}
+{"v":1,"type":"turn_finished","turn_id":"t-1","outcome":"completed","timing":{"seconds":12,"tokens":3400,"credits":null}}
 {"v":1,"type":"stream_closed","outcome":"completed"}

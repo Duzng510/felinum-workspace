@@ -352,31 +352,42 @@ impl HandoffCard {
     }
 
     fn validate_lane(&self) -> Result<(), HandoffError> {
-        let (jail, egress) = match self.lane {
-            Lane::Native => (Jail::Enforced, Egress::SidecarResolved),
-            Lane::External => (Jail::NonEnforced, Egress::ProviderManaged),
-        };
-        if self.jail != jail {
-            return Err(HandoffError::JailFlagMismatch {
-                lane: self.lane.as_str(),
-                expected: jail.as_str(),
-                found: self.jail.as_str(),
-            });
-        }
-        if self.egress != egress {
-            return Err(HandoffError::EgressFlagMismatch {
-                lane: self.lane.as_str(),
-                expected: egress.as_str(),
-                found: self.egress.as_str(),
-            });
-        }
-        Ok(())
+        check_lane_flags(self.lane, self.jail, self.egress)
     }
+}
+
+/// The trust flags a lane carries. A card states them instead of deriving them so a reader that only
+/// sees the flags learns what is not being enforced; this is the one answer both a card and a session
+/// record are measured against.
+pub(crate) fn flags_for(lane: Lane) -> (Jail, Egress) {
+    match lane {
+        Lane::Native => (Jail::Enforced, Egress::SidecarResolved),
+        Lane::External => (Jail::NonEnforced, Egress::ProviderManaged),
+    }
+}
+
+pub(crate) fn check_lane_flags(lane: Lane, jail: Jail, egress: Egress) -> Result<(), HandoffError> {
+    let (want_jail, want_egress) = flags_for(lane);
+    if jail != want_jail {
+        return Err(HandoffError::JailFlagMismatch {
+            lane: lane.as_str(),
+            expected: want_jail.as_str(),
+            found: jail.as_str(),
+        });
+    }
+    if egress != want_egress {
+        return Err(HandoffError::EgressFlagMismatch {
+            lane: lane.as_str(),
+            expected: want_egress.as_str(),
+            found: egress.as_str(),
+        });
+    }
+    Ok(())
 }
 
 /// A scope path stays inside the workspace: relative, no parent step, and no absolute or home prefix
 /// (a `\` is a pasted machine path, not a segment, on a Linux-only repo).
-fn check_relative_path(path: &str) -> Result<(), HandoffError> {
+pub(crate) fn check_relative_path(path: &str) -> Result<(), HandoffError> {
     if path.is_empty() {
         return Err(HandoffError::EmptyField("scope path"));
     }
