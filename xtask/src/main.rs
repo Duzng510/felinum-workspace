@@ -5,6 +5,7 @@ mod gate;
 mod handoff;
 mod laws;
 mod licences;
+mod msrv;
 mod palette;
 mod registry;
 mod secrets;
