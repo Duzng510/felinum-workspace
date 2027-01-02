@@ -160,7 +160,10 @@ reason in this section's exceptions list below.
 - Pending owner: skill-pack identity, `mcp/mcp.json` schema, ccode binary + spawn flags, chord table;
   Python MCP servers exception (law #4 stays absolute without yes); `fuzz` and `desktop/src-tauri` workspace
   membership; `fuzz` outside `MSRV_CRATES` + `PANIC_TREES`; npm licence gate / `THIRD_PARTY_NOTICES` /
-  `cargo audit`; lease TTL/release/crash-recovery (to be settled in T013 plan doc).
+  `cargo audit`.
+- Owner-decided 2027-01-02, waiting on measurement: lease TTL seconds. The recovery mechanism is locked in
+  `docs/status.md` §6 and `docs/SPEC.md` §8 points at it; T013 implements it and measures the longest turn
+  the TTL has to sit above.
 - Office trio stays in `tool-runtime` per spec §8.
 - Minimum profile floors without a gate row yet: CLI `--help` snapshot, desktop component/e2e tests, crate
   public API docs (open 2027-01-01).
