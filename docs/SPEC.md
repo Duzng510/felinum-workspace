@@ -24,8 +24,10 @@ Rust monorepo + Tauri 2 + React 19. Linux only: không build, không CI, không 
 | Crate | `rust-version` | Ghi chú |
 |---|---|---|
 | `supervisor`, `process-tree` | 1.77 | **chưa đo** — đo từ `Cargo.lock` root |
-| `provider-plane`, `protocol` | 1.85 | **chưa đo** — như trên |
-| `runtime`, `tool-runtime`, `xtask` | 1.88 | **chưa đo** — ceiling do graph đặt |
+| `provider-plane` | 1.85 | **chưa đo** — như trên |
+| `protocol` | 1.88 | **đã đo ở T008** — graph đòi 1.85 (`indexmap` 2.15.0, `hashbrown` 0.17.2), manifest khai 1.88 |
+| `runtime`, `tool-runtime` | 1.88 | **chưa đo** — ceiling do graph đặt |
+| `xtask` | 1.88 | **đã đo ở T008** — graph đòi 1.88 chính từ path dep `protocol`: nâng floor của `protocol` lên 1.89 là `xtask` đỏ |
 | `fuzz` | 1.88 | **chưa đo** — không dependency crates.io riêng, chỉ path dep vào crate bị fuzz; crate duy nhất khai báo không dep ngoài |
 | `desktop/src-tauri` | 1.94 | **chưa đo** — đo khi crate tồn tại |
 
@@ -153,7 +155,7 @@ Mỗi check chỉ có **ba trạng thái**: `PASS`, `FAIL`, `SKIP (<reason>)` (v
 | #7 | Wire corpus: mỗi backend drive được cần `fixtures/<backend>/MANIFEST.json` + ledger `kept`/`bytes`/`sha256`; một JSON value mỗi dòng; không home path/credential/token trong bytes; không sửa frame đã commit | T014 |
 | #8 | Panic ratchet: `.unwrap()` ngoài `#[cfg(test)]` cần row count đúng trong `PANIC_DEBT`; xoá unwrap thì hạ row cùng commit. Dựng ở **T002** vì `xtask/src` đã thuộc danh sách quét: `PANIC_DEBT` mở với đúng số unwrap có mặt lúc đó, từ đó chỉ được **giảm** | T002 |
 | #9 | Tool surface: name-list khớp nhau, tách LLM-facing ⊥ host-internal; thêm row không có arm → đỏ | T018 |
-| #10 | Manifest floors: `rust-version` khớp `Cargo.lock` **duy nhất ở root**; floor thấp hơn graph, hoặc thấp hơn path dependency nó trỏ tới → đỏ | T008 |
+| #10 | Manifest floors: `rust-version` khớp `Cargo.lock` **duy nhất ở root**; đồ án là closure của `cargo metadata --locked`, chấm trên **danh sách đóng `MSRV_CRATES`** hai chiều với `members` (crate chưa chấm → đỏ, tên lạc khỏi workspace → đỏ); floor thấp hơn closure, thấp hơn path dependency nó trỏ tới, hoặc crate thành viên không khai floor → đỏ | T008 |
 | #11 | Catalog budget: mỗi entry `TOOLS_JSON` ≤ 520 serialized bytes (số tham chiếu — **chưa đo** trên catalog repo này); headroom thật **chưa đo**; catalog không nạp vào context CLI ngoài | T020 |
 | #12 | Palette pin: mọi `--color-` hash vào `tools/theme_pin.txt` (structural token test không thấy re-tint) | commit đầu có token đó (T006) |
 | #13 | Handoff là wire type (`HandoffCard` / `TeamPlanDag`), không phải prompt text. Luật đọc **chính type** chứ không đọc lại luật của nó: frame trong `HANDOFF_TREE` phải decode qua `HandoffObject::decode` rồi pass `validate()`/`covers()`, và payload của card không được xuất hiện trong text của `PROMPT_SURFACES` | T007 |
@@ -170,7 +172,7 @@ Mỗi check chỉ có **ba trạng thái**: `PASS`, `FAIL`, `SKIP (<reason>)` (v
 | `OS_ALLOWED` | bảng data trong `xtask/src/laws.rs` | T022 |
 | `PANIC_DEBT` | bảng trong `laws.rs` — một row = một unwrap được tha | T002 |
 | `PANIC_TREES` | danh sách cây trong `xtask/src/laws.rs` — hằng số hạ **cùng luật panic ở T002**, bản đầu **rỗng**; cây `fuzz/` được *thêm vào* danh sách ở **T037** khi fuzz tồn tại (§2 khai `fuzz/` chỉ có path dep nội bộ). `docs/` đứng ngoài luật này theo luật panic chứ không nhờ danh sách — nó chứa markdown, không có code path | T002 · T037 |
-| `MSRV_CRATES` | danh sách crate được law #10 chấm | T008 |
+| `MSRV_CRATES` | danh sách đóng trong `xtask/src/laws.rs` — crate được law #10 chấm. Bản đầu gồm hai thành viên có mặt trên đĩa (`protocol`, `xtask`); crate vào `[workspace] members` thì vào danh sách **cùng PR** hạ nó, luật đỏ ở cả hai chiều lệch. `fuzz/` đứng ngoài cho tới khi §8 chốt | T008 · T037 |
 | `EGRESS_TOOLS` | hằng số trong `tool-runtime`, danh sách **tool mà chính sidecar dial ra ngoài**, không phải một con số: ba tên ở T025 (`fetch` · `web_search` · `youtube_latest`) và T035 thêm `browse` vào **cùng commit** hạ tool đó — `browse` có mặt ở đây vì sidecar tự fetch rồi mới serve loopback, port loopback là bước nhảy thứ hai chứ không phải nguồn egress. Danh sách **không** gồm tiến trình con do `run_command` sinh: lệnh của user thoát theo luật sandbox/lệnh riêng, không đi qua catalog này | T025 · T035 |
 | `TOOLS_JSON` | catalog trong `tool-runtime` | T018 |
 | `list_cloud_models` | hàm adapter trong `provider-plane` — tên wire-call thật phải lấy từ capture, đừng đoán endpoint | T021 |
@@ -291,7 +293,7 @@ Dãy đã xếp theo phụ thuộc: `protocol` (T004–T005, wire + handoff type
 | T005 | `HandoffCard` + `TeamPlanDag` + lease/cap types; `docs/orchestration.md` | `cargo test -p protocol` | schema trả lời đủ, không field nào suy từ prompt text: target CLI · phạm vi file/context · single-writer lease · env allowlist · trần chi phí · cờ lane (`jail: non-enforced` / `egress: provider-managed`) · revision hash của plan duyệt. Đúng một object serialize trên wire cho mỗi bàn giao |
 | T006 | Clone `desktop/` từ prototype **trước khi có UI thật**. Prototype là **đầu vào owner đặt vào repo ở đầu row này** (§8) — đã đo trên bản đó: 29 biến / 57 dòng khai báo (27 biến màu + `--shadow-lg` + `--drawer-w`). Bản clone port 27 biến màu sang `@theme` thành 30 token, thêm `--color-accent-hit` / `--color-pending-soft` / `--color-danger-soft`, thành **60 dòng `--color-`** (30 × 2 khối theme) và **60 dòng pin**; `--shadow-*` vẫn là token cấu trúc, đứng ngoài pin. Vite + React 19 + TS + Tailwind v4 chạy browser-only; mock adapter lấy type **sinh từ `protocol`** bằng `cargo run -p xtask -- ts-types` (hand-rolled trong `xtask`, không dep crates.io mới — muốn dùng `ts-rs` là named yes, L18); port biến CSS vào `@theme`, và **cùng commit** khai báo `--color-` đầu tiên kèm `tools/theme_pin.txt` (law #12) | `cargo run -p xtask -- ts-types && npm --prefix desktop ci && npm --prefix desktop run build` | `desktop/` render đủ bảng của prototype bằng dữ liệu mock; `ts-types --check` đỏ khi file đã commit lệch `protocol`; đổi một `--color-` ngoài pin → law #12 đỏ ngay từ chính row này; `desktop/src` vẫn không chạm fs/shell/secrets |
 | T007 | law #13 — handoff là declared type. `xtask/src/handoff.rs` đọc frame qua **chính** `HandoffObject::decode` + `validate`/`covers` của `protocol` (xtask path-dep vào protocol theo bảng layout §2), cộng fixture `fixtures/protocol/handoff.ndjson` — **4 frame đã commit: 1 plan + 3 card** (2 external `non-enforced`/`provider-managed`, 1 native `enforced`/`sidecar-resolved`) | `cargo run -p xtask -- laws` | card không parse được → đỏ; thiếu cờ non-enforced → đỏ; write không lease → đỏ; ba ca đó cùng ba ca card lạc plan / không có plan / nằm trong text của skill pack là `law-13-handoff-is-wire-data-red-proof`, chạy cả khi luật đang `SKIP (T007 chưa DONE)` |
-| T008 | law #10 manifest floors đo từ root lock | `cargo metadata --format-version 1 --locked` | hạ floor dưới lock → đỏ; floor crate con cao hơn cha → đỏ |
+| T008 | law #10 manifest floors đo từ root lock. `xtask/src/msrv.rs` đọc closure của `cargo metadata --format-version 1 --locked` — **17 package, cả 17 mang `rust_version`**, trần cao nhất phía crates.io là 1.85 (`indexmap` 2.15.0 · `hashbrown` 0.17.2), hai crate thành viên khai 1.88 — và chấm trên `MSRV_CRATES`. **Sàn thật của workspace là 1.85**: edition 2024 đòi `rust-version ≥ 1.85.0`, nên hạ xuống dưới con số đó chết ở cargo chứ không tới luật | `cargo run -p xtask -- laws` | hạ floor của `xtask` xuống 1.86 (path dep `protocol` đòi 1.88) → `FAIL law-10-manifest-floors (xtask declares rust-version 1.86, but protocol 0.1.0 in its graph demands 1.88)`; thêm `protocol/Cargo.lock` → đỏ vì một lockfile duy nhất; thành viên thiếu `rust-version`, thành viên lạc khỏi danh sách, danh sách gọi tên không còn trong workspace, closure rỗng — bốn ca đó cộng ca demand tới qua edge bắc cầu là `law-10-manifest-floors-red-proof` (8 ca), chạy cả khi luật đang `SKIP (T008 chưa DONE)` |
 | T009 | Session-record schema khai báo trước backend đầu + mở `docs/status.md` | `cargo test -p protocol` | `protocol::Timing` có chỗ dùng thật; FTS schema có trong doc |
 | T010 | `process-tree` + `supervisor`: group kill, instance/workspace locks, env allowlist + strip `FELINUM_*` · **`docs/how-it-runs.md`** · law #1 nửa `#[cfg]` dựng cùng commit | `cargo test -p supervisor` | `printenv` trong child chỉ ra biến allowlist; `Esc` giết cả group; doc describe run loop tồn tại; `#[cfg(target_os = "windows")]` fixture → law #1 đỏ |
 | T011 | ACP client drive một backend + sidecar binary + `serve` + REPL tối giản | `cargo test -p runtime` | một work-unit thật chạy qua ACP; `ready` lệch version in ra REPL + `docs/status.md` |
@@ -352,7 +354,7 @@ Ba điều chưa law nào chạm tới mà vẫn cấm: chạm sidecar hoặc ap
 
 | Mục | Trạng thái |
 |---|---|
-| Mọi `rust-version` ở §1 | **chưa đo** — đo từ root `Cargo.lock` khi crate hạ cánh |
+| Mọi `rust-version` ở §1 | `protocol` + `xtask` đã đo từ closure root `Cargo.lock` ở **T008**; các crate chưa hạ cánh vẫn **chưa đo** |
 | Catalog headroom (cap 520 bytes) · số test nền tảng · `platform_test_counts.txt` | **chưa đo** |
 | Quy mô LOC | **chưa đo** — không có số để chép |
 | Danh tính skill pack trong `skills/` · schema `mcp/mcp.json` · binary + cờ spawn của ccode · bảng chord | **chưa chốt / chờ owner** |

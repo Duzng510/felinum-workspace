@@ -47,7 +47,7 @@ open owner decisions.
 | #7 | Wire corpus: each drivable backend needs `fixtures/<backend>/MANIFEST.json` plus a ledger of `kept`/`bytes`/`sha256`; one JSON value per line; no home path/credential/token in bytes; committed frames are immutable | T014 |
 | #8 | Panic ratchet: `.unwrap()` outside `#[cfg(test)]` needs a row count in `PANIC_DEBT`; removing an unwrap must lower the row in the same commit | T002 |
 | #9 | Tool surface: name-lists match; LLM-facing tools are separated from host-internal ones; a row without an arm fails | T018 |
-| #10 | Manifest floors: `rust-version` matches the single root `Cargo.lock`; a floor below the graph or below a path dependency fails | T008 |
+| #10 | Manifest floors: `rust-version` matches the single root `Cargo.lock`; graded crates come from the closed `MSRV_CRATES` (two-way against `[workspace] members`); a floor below the resolved closure, below a path dependency, or missing on a member fails | T008 |
 | #11 | Catalog budget: each `TOOLS_JSON` entry is ≤ 520 serialized bytes (reference number, unmeasured); real headroom stays unmeasured; catalog is never loaded into an external CLI's context | T020 |
 | #12 | Palette pin: every `--color-` token is hashed into `tools/theme_pin.txt` | T006 |
 | #13 | Handoff is a wire type (`HandoffCard` / `TeamPlanDag`), not prompt text: frames under `HANDOFF_TREE` must decode and validate through `protocol` itself, and a card payload inside a `PROMPT_SURFACES` file is a finding | T007 |
@@ -154,8 +154,9 @@ Owner yes recorded via `docs/SPEC.md` §1:
 The exhaustive list lives in `docs/SPEC.md` §8. Nothing here authorizes a silent skip; record any skip
 reason in this section's exceptions list below.
 
-- Unmeasured (`SKIP (chưa đo)` until measured): crate `rust-version` floors, catalog headroom, platform test
-  counts, LOC.
+- Unmeasured (`SKIP (chưa đo)` until measured): `rust-version` floors for crates that have not landed yet
+  (`protocol` and `xtask` are measured from the root lockfile by law #10 since T008), catalog headroom,
+  platform test counts, LOC.
 - Pending owner: skill-pack identity, `mcp/mcp.json` schema, ccode binary + spawn flags, chord table;
   Python MCP servers exception (law #4 stays absolute without yes); `fuzz` and `desktop/src-tauri` workspace
   membership; `fuzz` outside `MSRV_CRATES` + `PANIC_TREES`; npm licence gate / `THIRD_PARTY_NOTICES` /

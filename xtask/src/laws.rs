@@ -3,6 +3,7 @@
 
 use crate::handoff;
 use crate::licences;
+use crate::msrv;
 use crate::palette;
 use crate::registry;
 use crate::snapshot::{Dependency, Snapshot};
@@ -23,6 +24,10 @@ pub const SCAN_TREES: &[&str] = &[
 
 /// Trees exempt from the panic ratchet. Empty means nothing is exempt.
 pub const PANIC_TREES: &[&str] = &[];
+
+/// Closed floor list: every workspace member whose `rust-version` law #10 measures. A crate joining
+/// `[workspace] members` joins this list in the same commit that lands it.
+pub const MSRV_CRATES: &[&str] = &["protocol", "xtask"];
 
 /// A row is one tolerated `.unwrap()` outside `#[cfg(test)]`. Opened at its full size; it may only shrink.
 pub const PANIC_DEBT: &[(&str, usize)] = &[];
@@ -129,6 +134,12 @@ pub const LAWS: &[Law] = &[
                 plant: palette::plant_dropped_token,
             },
         ],
+    },
+    Law {
+        name: "law #10 manifest floors",
+        owner_row: "T008",
+        check: msrv::check,
+        reds: msrv::REDS,
     },
 ];
 

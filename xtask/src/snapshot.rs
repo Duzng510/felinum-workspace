@@ -25,6 +25,19 @@ pub struct Dependency {
     pub licence: String,
 }
 
+/// One package of the graph the root lockfile resolved. `manifest_dir` is repo-relative and only
+/// present for a path package, so a crates.io checkout never puts a machine path in a finding.
+#[derive(Debug, Clone)]
+pub struct CrateNode {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub member: bool,
+    pub manifest_dir: Option<String>,
+    pub rust_version: Option<String>,
+    pub deps: Vec<String>,
+}
+
 #[derive(Debug, Default)]
 pub struct Snapshot {
     pub has_commit: bool,
@@ -34,6 +47,7 @@ pub struct Snapshot {
     pub tracked: Vec<SourceFile>,
     pub unscanned: Vec<String>,
     pub dependencies: Vec<Dependency>,
+    pub graph: Vec<CrateNode>,
     pub gather_errors: Vec<String>,
 }
 
@@ -55,6 +69,38 @@ impl Snapshot {
             }],
             unscanned: Vec::new(),
             dependencies: Vec::new(),
+            graph: vec![
+                CrateNode {
+                    id: "path+protocol#0.1.0".to_string(),
+                    name: "protocol".to_string(),
+                    version: "0.1.0".to_string(),
+                    member: true,
+                    manifest_dir: Some("protocol".to_string()),
+                    rust_version: Some("1.88".to_string()),
+                    deps: vec!["registry+indexmap#2.15.0".to_string()],
+                },
+                CrateNode {
+                    id: "path+xtask#0.1.0".to_string(),
+                    name: "xtask".to_string(),
+                    version: "0.1.0".to_string(),
+                    member: true,
+                    manifest_dir: Some("xtask".to_string()),
+                    rust_version: Some("1.88".to_string()),
+                    deps: vec![
+                        "path+protocol#0.1.0".to_string(),
+                        "registry+indexmap#2.15.0".to_string(),
+                    ],
+                },
+                CrateNode {
+                    id: "registry+indexmap#2.15.0".to_string(),
+                    name: "indexmap".to_string(),
+                    version: "2.15.0".to_string(),
+                    member: false,
+                    manifest_dir: None,
+                    rust_version: Some("1.85".to_string()),
+                    deps: Vec::new(),
+                },
+            ],
             gather_errors: Vec::new(),
         }
     }
@@ -96,9 +142,12 @@ pub fn collect(root: &Path) -> Snapshot {
     }
 
     let mut deps = Vec::new();
-    collect_dependencies(root, &mut deps, &mut snap.gather_errors);
+    let mut graph = Vec::new();
+    collect_dependencies(root, &mut deps, &mut graph, &mut snap.gather_errors);
     deps.sort_by(|a, b| (&a.name, &a.version).cmp(&(&b.name, &b.version)));
+    graph.sort_by(|a, b| a.id.cmp(&b.id));
     snap.dependencies = deps;
+    snap.graph = graph;
 
     let mut tracked = Vec::new();
     collect_tracked(
@@ -189,6 +238,28 @@ struct Metadata {
     packages: Vec<Package>,
     #[serde(default)]
     workspace_members: Vec<String>,
+    #[serde(default)]
+    workspace_root: String,
+    #[serde(default)]
+    resolve: Option<Resolve>,
+}
+
+#[derive(Deserialize)]
+struct Resolve {
+    #[serde(default)]
+    nodes: Vec<ResolveNode>,
+}
+
+#[derive(Deserialize)]
+struct ResolveNode {
+    id: String,
+    #[serde(default)]
+    deps: Vec<ResolveDep>,
+}
+
+#[derive(Deserialize)]
+struct ResolveDep {
+    pkg: String,
 }
 
 #[derive(Deserialize)]
@@ -197,10 +268,21 @@ struct Package {
     version: String,
     #[serde(default)]
     license: Option<String>,
+    #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
+    manifest_path: String,
+    #[serde(default)]
+    rust_version: Option<String>,
     id: String,
 }
 
-fn collect_dependencies(root: &Path, out: &mut Vec<Dependency>, errors: &mut Vec<String>) {
+fn collect_dependencies(
+    root: &Path,
+    out: &mut Vec<Dependency>,
+    graph: &mut Vec<CrateNode>,
+    errors: &mut Vec<String>,
+) {
     let workdir = root.display().to_string();
     let output = Command::new("cargo")
         .args(["metadata", "--format-version", "1", "--locked"])
@@ -225,14 +307,49 @@ fn collect_dependencies(root: &Path, out: &mut Vec<Dependency>, errors: &mut Vec
             return;
         }
     };
-    for package in parsed.packages {
-        if parsed.workspace_members.contains(&package.id) {
-            continue;
+    let mut edges: std::collections::BTreeMap<&str, Vec<String>> =
+        std::collections::BTreeMap::new();
+    if let Some(resolve) = &parsed.resolve {
+        for node in &resolve.nodes {
+            edges.insert(
+                node.id.as_str(),
+                node.deps.iter().map(|dep| dep.pkg.clone()).collect(),
+            );
         }
-        out.push(Dependency {
+    }
+    for package in parsed.packages {
+        let member = parsed.workspace_members.contains(&package.id);
+        if !member {
+            out.push(Dependency {
+                name: package.name.clone(),
+                version: package.version.clone(),
+                licence: package.license.clone().unwrap_or_default(),
+            });
+        }
+        graph.push(CrateNode {
+            manifest_dir: manifest_dir(&parsed.workspace_root, &package),
+            id: package.id.clone(),
             name: package.name,
             version: package.version,
-            licence: package.license.unwrap_or_default(),
+            member,
+            rust_version: package.rust_version,
+            deps: edges.get(package.id.as_str()).cloned().unwrap_or_default(),
         });
     }
+}
+
+/// The repo-relative directory holding a path package's manifest. A crates.io package resolves
+/// outside the repo, so it reports `None` rather than leaking a home path into a finding.
+fn manifest_dir(workspace_root: &str, package: &Package) -> Option<String> {
+    if package.source.is_some() || package.manifest_path.is_empty() {
+        return None;
+    }
+    let relative = Path::new(&package.manifest_path)
+        .strip_prefix(workspace_root)
+        .ok()?;
+    let parent = relative.parent()?;
+    if parent.as_os_str().is_empty() {
+        return Some(String::new());
+    }
+    Some(parent.to_string_lossy().replace('\\', "/"))
 }

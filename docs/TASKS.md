@@ -6,8 +6,8 @@
 | T004 | protocol: event types, NDJSON, golden-byte parity, fixtures/protocol | DONE | PR #4 |
 | T005 | HandoffCard + TeamPlanDag + lease/cap types; docs/orchestration.md | DONE | PR #5 |
 | T006 | Clone desktop/ from prototype: Vite + React 19 + TS + Tailwind v4, mock typed via ts-types, law #12 theme pin | DONE | PR #6 |
-| T007 | law #13: handoff is a declared wire type | DOING | PR #7 |
-| T008 | law #10 manifest floors measured from root lockfile | TODO |  |
+| T007 | law #13: handoff is a declared wire type | DONE | PR #7 |
+| T008 | law #10 manifest floors measured from root lockfile | DOING | PR #8 |
 | T009 | Session-record schema declared before first backend; open docs/status.md | TODO |  |
 | T010 | process-tree + supervisor: group kill, instance/workspace locks, env allowlist, law #1 cfg half, docs/how-it-runs.md | TODO |  |
 | T011 | ACP client drives one backend + sidecar binary + serve + minimal REPL | TODO |  |
