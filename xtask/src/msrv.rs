@@ -107,6 +107,10 @@ fn floor_key(floor: &str) -> (u32, u32, u32) {
     )
 }
 
+/// A member name no directory of this repo may ever hold, so the plant that reports an ungraded
+/// member keeps reporting one however the closed list grows.
+const PHANTOM_MEMBER: &str = "phantom";
+
 pub const REDS: &[RedCase] = &[
     RedCase {
         name: "member lockfile beside its manifest",
@@ -189,11 +193,11 @@ fn plant_missing_floor(snap: &mut Snapshot) {
 
 fn plant_ungraded_member(snap: &mut Snapshot) {
     let mut extra = node(
-        "path+runtime#0.1.0",
-        "runtime",
+        "path+phantom#0.1.0",
+        PHANTOM_MEMBER,
         "0.1.0",
         true,
-        Some("runtime"),
+        Some(PHANTOM_MEMBER),
         "1.88",
     );
     extra.deps.push("path+protocol#0.1.0".to_string());
@@ -258,7 +262,10 @@ mod tests {
         plant_child_above_parent(&mut snap);
         assert_eq!(
             check(&snap),
-            vec!["xtask declares rust-version 1.88, but protocol 0.1.0 in its graph demands 1.90"]
+            vec![
+                "runtime declares rust-version 1.88, but protocol 0.1.0 in its graph demands 1.90",
+                "xtask declares rust-version 1.88, but protocol 0.1.0 in its graph demands 1.90"
+            ]
         );
     }
 
@@ -267,7 +274,7 @@ mod tests {
         let mut snap = Snapshot::probe();
         plant_transitive_demand(&mut snap);
         let found = check(&snap);
-        assert_eq!(found.len(), 2, "{found:?}");
+        assert_eq!(found.len(), 3, "{found:?}");
         assert!(
             found[0].contains("halfbrown 0.9.0") && found[0].starts_with("protocol"),
             "{found:?}"
@@ -291,8 +298,22 @@ mod tests {
         assert_eq!(
             check(&snap),
             vec![
-                "runtime is a workspace member outside MSRV_CRATES, so no floor is measured for it"
+                "phantom is a workspace member outside MSRV_CRATES, so no floor is measured for it"
             ]
+        );
+    }
+
+    #[test]
+    fn the_ungraded_member_plant_stays_outside_the_list_it_proves_against() {
+        assert!(
+            !MSRV_CRATES.contains(&PHANTOM_MEMBER),
+            "{PHANTOM_MEMBER} joined the closed list, so the plant reports nothing and the red case is inert"
+        );
+        assert!(
+            !std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../phantom")
+                .exists(),
+            "a crate named {PHANTOM_MEMBER} now exists, so the plant duplicates real state"
         );
     }
 

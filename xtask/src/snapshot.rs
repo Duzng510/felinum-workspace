@@ -117,6 +117,19 @@ impl Snapshot {
                     deps: vec!["path+process-tree#0.1.0".to_string()],
                 },
                 CrateNode {
+                    id: "path+runtime#0.1.0".to_string(),
+                    name: "runtime".to_string(),
+                    version: "0.1.0".to_string(),
+                    member: true,
+                    manifest_dir: Some("runtime".to_string()),
+                    rust_version: Some("1.88".to_string()),
+                    deps: vec![
+                        "path+process-tree#0.1.0".to_string(),
+                        "path+protocol#0.1.0".to_string(),
+                        "path+supervisor#0.1.0".to_string(),
+                    ],
+                },
+                CrateNode {
                     id: "registry+indexmap#2.15.0".to_string(),
                     name: "indexmap".to_string(),
                     version: "2.15.0".to_string(),

@@ -12,7 +12,7 @@ is the sequence, not the contract.
 | `process-tree` | the process group a child leads, and the only way to signal it |
 | `supervisor` | the two locks, the child's environment, the spawn and the stop ladder |
 | `protocol` | the frame every step travels in, and the record a finished turn leaves behind |
-| `runtime` | the sidecar loop that ties a turn to a backend and a store |
+| `runtime` | the sidecar itself: the ACP client, the turn, the REPL, and the framed loop a parent drives |
 | `desktop/` | the window: asks for work, streams what comes back, offers the stop |
 
 Dependencies run one way. `supervisor` calls `process-tree` to start something and never the reverse;
@@ -55,6 +55,11 @@ against the parent's actual environment and hands the child exactly those, after
 The point is not secrecy for its own sake. The desktop holds provider tokens the sidecar has no reason to
 pass on, and a backend CLI that inherits a token tends to use it whether or not anyone authorised that.
 
+The first list this ships is `runtime`'s: twelve names for an ACP driver (`serve::CHILD_ENV`) — the four
+that locate a user, the locale and terminal, `TMPDIR`, and the three XDG roots. A driver needs `HOME` and
+its own XDG state to find the sign-in it already has; it needs nothing else this machine happens to
+carry. Adding a name to that list is a change to what a backend can read, not a convenience.
+
 ## The one place a child is born
 
 Everything that runs a program goes through `process-tree`, which makes the child the leader of a new
@@ -79,19 +84,39 @@ ask → lease/lock → spawn (own group, planned env) → frames upstream → en
 The sidecar writes newline-terminated JSON objects; the desktop reads them and folds them into the
 transcript it renders. One frame is one object, `v` is the first key, and a reader that does not speak
 that version refuses the line before it looks at the payload — a stream that continues past an
-unparseable frame is out of sync with its writer, which is worse than stopping.
+unparseable frame is out of sync with its writer, which is worse than stopping. Each frame is flushed on
+its own, so progress is visible while the turn runs rather than after it.
+
+Outward, the same turn is a different protocol. `runtime` speaks ACP to the child: JSON-RPC objects, one
+per line, over the child's stdin and stdout — `initialize`, `session/new`, then one `session/prompt` per
+turn while `session/update` notifications stream back. Nothing of that traffic reaches the parent; the
+parent sees `protocol::Event` frames and nothing else, which is what lets a second backend be added
+without the desktop learning a new shape. Two consequences of that separation are worth naming here:
+
+- the turn identifier is the sidecar's, not the driver's: `t-1`, `t-2` in the order prompts were given. A
+  driver that restarts mid-session cannot rename a turn that already has frames on the wire;
+- a permission request from the driver is answered by whoever is watching. In the REPL that is the person,
+  shown the buttons the driver itself listed and read back by the `optionId` they point at. In a framed
+  session there is nobody, so the answer is a decline and the turn continues without that tool — silence
+  is not consent, and a background turn that quietly gained a shell is worse than one that said no.
 
 The turn ends three ways: it finishes, it hits a ceiling it was given, or somebody stops it. All three
 leave a row in the store, and an absent cost figure stays absent rather than becoming a zero.
 
 ## Stopping
 
-Stopping is a ladder, and the caller supplies how long to wait between rungs — no crate in this repo
-carries a default duration for it, because a grace period tuned for one backend is wrong for the next.
+Stopping is a ladder, and the caller supplies how long to wait between rungs — the ladder itself carries
+no default, because a grace period tuned for one backend is wrong for the next. What the caller does
+before the ladder exists: for an ACP driver, the sidecar closes the child's input first. A driver that
+reads its stdin takes that as the request and leaves on its own, so no signal is sent to a group at all.
+`runtime` states the wait it owes the ladder (`serve::STOP_GRACE`, ten seconds per rung); the driver
+captured in `docs/external-backends.md` exited `0` one and a half seconds after its input closed, so the
+number bounds a driver that ignores the request rather than describing one that answers it.
 
 | Rung | Signal | Outcome if it works |
 |---|---|---|
 | already gone | none | `Exited` with the code the child left |
+| close the input (ACP drivers only, before the ladder) | none — the write end is dropped | the driver exits, and the ladder sees `Exited` |
 | ask | `SIGTERM` to the group | `Terminated` |
 | do not ask | `SIGKILL` to the group | `Killed` |
 | neither answered | — | `Unconfirmed`, stated as such |
@@ -110,6 +135,12 @@ what the tests in `supervisor/src/child.rs` exercise.
 The locks go with it: `flock` lives on the open file description and the kernel closes those on process
 death. Nothing reads a lock file to decide whether a sidecar is alive, and nothing has to remember to
 clean one up.
+
+The boundary of that promise is a fork, not a process. A fork of the holder that has not reached its
+`exec` yet carries the same descriptor, and the claim stays alive until that copy closes — so a release
+at shutdown can be a heartbeat slower than the `close` that caused it. The lock file is opened
+close-on-exec, which is what bounds the window to the space between `fork` and `exec` rather than the
+lifetime of whatever the child goes on to run.
 
 The children do not go with it. A group makes a child stoppable; it does not make it self-cleaning. If
 the sidecar is killed without running the ladder, its children keep running in a group nobody signals, and
@@ -134,7 +165,9 @@ place a platform adapter is written down instead of avoided — lands with T022.
 |---|---|
 | group spawn, group signal, liveness that reads past a zombie | a second platform, by law |
 | instance and workspace locks | the per-file lease and its sweep (T013) |
-| environment resolution and `env_clear` | the sidecar loop that supplies the allowlist at runtime (T011) |
+| environment resolution and `env_clear` | the handoff card that supplies an allowlist per unit (T012) |
 | the stop ladder and its four outcomes | the Tauri command and chord that call it (T032, T033) |
 | the frame and record shapes, pinned by golden bytes | the store those records land in (T014) |
+| the ACP client, one framed session, the REPL, and the `felinum-sidecar` binary | a second backend — one page and one PR per CLI (T026) |
+| one real turn captured through a driver, in `docs/external-backends.md` | the wire corpus and its ledger, which is what makes a capture a gate input (T014, law #7) |
 | law #1's `#[cfg]` half | law #1's `OS_ALLOWED` half (T022) |

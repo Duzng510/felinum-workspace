@@ -173,8 +173,13 @@ Mỗi check chỉ có **ba trạng thái**: `PASS`, `FAIL`, `SKIP (<reason>)` (v
 | `OS_ALLOWED` | bảng data trong `xtask/src/laws.rs` | T022 |
 | `PANIC_DEBT` | bảng trong `laws.rs` — một row = một unwrap được tha | T002 |
 | `PANIC_TREES` | danh sách cây trong `xtask/src/laws.rs` — hằng số hạ **cùng luật panic ở T002**, bản đầu **rỗng**; cây `fuzz/` được *thêm vào* danh sách ở **T037** khi fuzz tồn tại (§2 khai `fuzz/` chỉ có path dep nội bộ). `docs/` đứng ngoài luật này theo luật panic chứ không nhờ danh sách — nó chứa markdown, không có code path | T002 · T037 |
-| `MSRV_CRATES` | danh sách đóng trong `xtask/src/laws.rs` — crate được law #10 chấm. Từ **T010** gồm bốn thành viên có mặt trên đĩa (`process-tree`, `protocol`, `supervisor`, `xtask`); crate vào `[workspace] members` thì vào danh sách **cùng PR** hạ nó, luật đỏ ở cả hai chiều lệch. `fuzz/` đứng ngoài cho tới khi §8 chốt | T008 · T037 |
+| `MSRV_CRATES` | danh sách đóng trong `xtask/src/laws.rs` — crate được law #10 chấm. Từ **T011** gồm năm thành viên có mặt trên đĩa (`process-tree`, `protocol`, `runtime`, `supervisor`, `xtask`); crate vào `[workspace] members` thì vào danh sách **cùng PR** hạ nó, luật đỏ ở cả hai chiều lệch. `fuzz/` đứng ngoài cho tới khi §8 chốt | T008 · T037 |
 | `SCAN_TREES` | danh sách đóng trong `xtask/src/laws.rs` — chín cây Rust law #1 được phép đọc, định nghĩa ở §2. `xtask/src/platform.rs` giữ nửa chiều ngược: `OUTSIDE_RUST_LANE` là bốn prefix loại tường minh, và một cây `<crate>/src` có `.rs` trên đĩa mà không có trong `SCAN_TREES` là finding. Danh sách phải sửa **cùng commit** hạ một crate Rust mới | T010 |
+| `DRIVERS` | danh sách đóng trong `runtime/src/backend.rs` — tên backend ACP mà build này biết, mỗi cái kèm argv spawn. Row đầu hạ đúng `opencode`; năm CLI còn lại vào **cùng PR với capture của nó** ở T026. Đưa một tên vào danh sách trước khi có capture là biến bảng §5 thành dự đoán | T011 · T026 |
+| `runtime::acp::PROTOCOL_VERSION` | revision ACP build này nói. Lệch revision là **từ chối trước khi gửi prompt**, không phải fallback — xem xâu `ready` / `refused` ở `docs/status.md` §4 | T011 |
+| `runtime::serve::CHILD_ENV` | mười hai tên env một driver được kế — danh sách nằm ở `docs/status.md` §3, không nằm trong comment | T011 |
+| `runtime::serve::STOP_GRACE` | patience mỗi bậc thang khi dừng một driver. Số đo neo nó (stdin đóng → exit) ở `docs/status.md` §2 và `docs/external-backends.md` | T011 |
+| `runtime::turn::KNOWN_STOP_REASONS` | tập `stopReason` build này hiểu; reason ngoài tập vẫn map về `failed` **và** tự gọi tên nó là chưa từng thấy trong frame warn | T011 |
 | `EGRESS_TOOLS` | hằng số trong `tool-runtime`, danh sách **tool mà chính sidecar dial ra ngoài**, không phải một con số: ba tên ở T025 (`fetch` · `web_search` · `youtube_latest`) và T035 thêm `browse` vào **cùng commit** hạ tool đó — `browse` có mặt ở đây vì sidecar tự fetch rồi mới serve loopback, port loopback là bước nhảy thứ hai chứ không phải nguồn egress. Danh sách **không** gồm tiến trình con do `run_command` sinh: lệnh của user thoát theo luật sandbox/lệnh riêng, không đi qua catalog này | T025 · T035 |
 | `TOOLS_JSON` | catalog trong `tool-runtime` | T018 |
 | `list_cloud_models` | hàm adapter trong `provider-plane` — tên wire-call thật phải lấy từ capture, đừng đoán endpoint | T021 |
@@ -223,13 +228,15 @@ timeout 130 cargo run --release -p fuzz -- --seeds-only
 
 **Hai trục approval tách biệt.** `ApprovalMode` (native lane, `protocol/src/lib.rs`): `Ask` không tự trả gì · `Auto` tự trả read/write/run/patch/confirm · `Full` thêm memory. `always_write` phủ cả write family, không per-tool. Không level nào auto-answer card chạm người hoặc public host. `/new`, `/resume`, `/clear`, đổi workspace clear flag `always`. Kinds không bao giờ auto-approve: `fetch`, `search`, `youtube`, `mcp`, và **`browse`** — có hiệu lực từ **T035**, tức row hạ tool cũng là row thêm kind vào danh sách, không trễ hơn commit đó — `browse` mở socket ra host ngoài nên `Full` không được phép biến nó thành đường im lặng; đó là một test, không phải tuning knob. `read` **không** nằm trong danh sách đó: nó không mở socket, đã bị jail của T019 chặn ra ngoài workspace, và T030 cần read-only worker chạy song song — giữ `read` ở danh sách cấm là biến `Auto` thành một chế độ phải gõ từng câu. Handoff approval là trục riêng, đơn vị được duyệt là work-unit trong DAG.
 
+**Bằng chứng từ capture đầu tiên, ghi lại vì nó đổi giả định của row sau:** `OpenCode 2.5.1` chạy một lệnh shell thật trong một turn thật **mà không gửi `session/request_permission` nào** (`docs/external-backends.md`, finding 1). Đường gate mà T012 dựng vì thế không được thiết kế quanh việc CLI tự hỏi — câu hỏi duyệt phải do felinum dựng từ card, còn khung `session/request_permission` vẫn được implement vì protocol định nghĩa nó và vì các CLI khác có thể dùng.
+
 ### Backend ngoài — chín cái, sáu ACP + ba preset
 
 Bảng này là điểm xuất phát, không phải bằng chứng: mỗi ô phải được một capture xác nhận (`docs/external-backends.md`).
 
 | Backend | Wire | Spawn | Sign-in | Capture phải trả lời |
 |---|---|---|---|---|
-| OpenCode | ACP | `opencode acp` | `opencode auth login`, xem `auth list` | binary có thể không trên PATH (bản bundle trong app) → scan riêng |
+| OpenCode | ACP | `opencode acp` | `opencode auth login`, xem `auth list` | binary có thể không trên PATH (bản bundle trong app) → scan riêng. **Đã trả lời 2027-01-02**: không có executable nào trong `PATH`, tên chỉ là shell function → `--program` là đường chính thức; toàn bộ capture ở `docs/external-backends.md` |
 | Antigravity | ACP | `agy acp` | `agy acp --login` (không có subcommand `login`), `agy usage` | binary không tự vào PATH; test bằng shell tương tác; IDE ≠ CLI |
 | Qoder | ACP | `qoder --acp` | `qoder login` hoặc env `QODER_PERSONAL_ACCESS_TOKEN` | env token là opt-in tường minh, đi qua allowlist |
 | Kilo | ACP | `kilo acp` | `kilo auth login` / `kilo auth list` | credential là oauth của gateway riêng → model id từ list của nó |

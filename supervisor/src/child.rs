@@ -8,7 +8,7 @@
 //! depends on.
 
 use std::io;
-use std::process::{ChildStderr, ChildStdout, Command, ExitStatus};
+use std::process::{ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus};
 use std::time::{Duration, Instant};
 
 use process_tree::{Group, Signal, group_gone};
@@ -47,6 +47,13 @@ impl Running {
 
     pub fn stderr(&mut self) -> Option<ChildStderr> {
         self.group.stderr()
+    }
+
+    /// The write end of the child's input. Whoever holds it decides when the child sees an end of input —
+    /// which is the gentlest rung available, since a child that reads stdin exits on its own when that end
+    /// closes, without any signal being sent to its group.
+    pub fn stdin(&mut self) -> Option<ChildStdin> {
+        self.group.stdin()
     }
 
     /// Ask the group to stop, wait `grace` for an answer, then end it. The same `grace` bounds the second
@@ -125,7 +132,7 @@ pub fn start(command: &mut Command, env: &EnvPlan) -> io::Result<Running> {
 
 #[cfg(test)]
 mod tests {
-    use std::io::{BufRead, BufReader};
+    use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
     use std::time::Duration;
 
@@ -229,20 +236,46 @@ mod tests {
     #[test]
     fn a_child_that_was_already_done_reports_the_code_it_left_and_no_ask() {
         let mut running = start(&mut sh("exit 5"), &EnvPlan::default()).expect("sh starts");
-        // Reading the pipe to its end is the barrier: the shell closes stdout when it exits, so EOF proves
-        // the child is gone before the ladder is asked to stop anything.
-        let mut reader = BufReader::new(running.stdout().expect("stdout was piped"));
-        let mut line = String::new();
-        reader
-            .read_line(&mut line)
-            .expect("an empty stream reads as end of file");
-        assert!(line.is_empty(), "the child wrote: {line}");
+        // Reaping is the barrier. stdout reaches end of file as the child leaves, but the ladder only avoids
+        // a signal once `poll` can already see the exit, so a test that stops at the EOF asks nothing of that
+        // ordering and passes or fails on how fast the scheduler is.
+        let status = running.wait().expect("the child is reaped");
+        assert_eq!(status.code(), Some(5), "the child left a different code");
 
         let stopped = running.stop(Duration::from_secs(5));
         assert_eq!(
             stopped,
             Stopped::Exited { code: Some(5) },
             "a child that exited before the ask must not be recorded as terminated by it"
+        );
+    }
+
+    #[test]
+    fn a_child_that_reads_its_input_leaves_when_that_input_ends() {
+        let mut command = sh("cat");
+        command.stdin(Stdio::piped());
+        let mut running = start(&mut command, &EnvPlan::default()).expect("cat starts");
+        let mut sink = running.stdin().expect("stdin was piped");
+        let source = BufReader::new(running.stdout().expect("stdout was piped"));
+        writeln!(sink, "one line").expect("the pipe takes the write");
+        sink.flush().expect("the write reaches the child");
+        let echo = source
+            .lines()
+            .next()
+            .expect("the child echoes")
+            .expect("the echo reads");
+        assert_eq!(echo, "one line");
+
+        drop(sink);
+        let status = running.wait().expect("the child is reaped");
+        assert!(
+            status.success(),
+            "the child did not leave on its own when the write end of its input closed: {status}"
+        );
+        assert_eq!(
+            running.stop(Duration::from_secs(5)),
+            Stopped::Exited { code: Some(0) },
+            "a session that ends by closing input must reach the ladder as already gone, not as signalled"
         );
     }
 }

@@ -28,7 +28,7 @@ pub const PANIC_TREES: &[&str] = &[];
 
 /// Closed floor list: every workspace member whose `rust-version` law #10 measures. A crate joining
 /// `[workspace] members` joins this list in the same commit that lands it.
-pub const MSRV_CRATES: &[&str] = &["process-tree", "protocol", "supervisor", "xtask"];
+pub const MSRV_CRATES: &[&str] = &["process-tree", "protocol", "runtime", "supervisor", "xtask"];
 
 /// A row is one tolerated `.unwrap()` outside `#[cfg(test)]`. Opened at its full size; it may only shrink.
 pub const PANIC_DEBT: &[(&str, usize)] = &[];

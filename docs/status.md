@@ -172,7 +172,8 @@ numbers and their flags live here, not in a code comment.
 | platform adapter test counts | per-OS spawn tests | `SKIP (chưa đo)` |
 | `0o700` dir, `0o600` file | the state directory and every lock inside it | decided 2027-01-02 — not a budget: the locks, the store and the wire captures hold the text of turns taken on this machine, so nothing they land in is group- or world-readable |
 | `24` characters | the readable prefix of a workspace lock name | decided 2027-01-02 — the identity is the 16 hex digits after it, so the prefix is a label for whoever opens the directory, not a ceiling a check enforces |
-| stop-ladder grace | the wait between `SIGTERM` and `SIGKILL` in `Running::stop` | **no number exists to measure** — decided 2027-01-02: no crate carries a default, the caller states the grace, so no law reads a threshold here. A floor would be one number tuned for one backend |
+| stop-ladder grace | the wait between rungs in `Running::stop` | **no threshold is enforced** — decided 2027-01-02: the ladder itself carries no default, the caller states the grace, so no law reads a number here. A floor would be one number tuned for one backend |
+| `10` s per rung, `runtime::serve::STOP_GRACE` | how long the sidecar waits on an ACP driver that ignores the end of its input | **measured 2027-01-02** against `OpenCode 2.5.1`: the driver exited `0` **`1.5` s** after its stdin closed, with no signal sent. The number is a ceiling on patience for a driver that does not answer, never a turn budget — see `docs/external-backends.md` |
 | `250` lines | house-rules file ceiling | not enforced by any gate row; `docs/HOUSE_RULES.md` pins the edition, the check is human review |
 | `0` rows | `PANIC_DEBT` — tolerated `.unwrap()` outside `#[cfg(test)]` | measured 2027-01-02: the table is empty, so any new unwrap in a scanned tree is a finding |
 | `60` tokens | `tools/theme_pin.txt`, law #12 | measured 2027-01-02 |
@@ -190,6 +191,12 @@ numbers and their flags live here, not in a code comment.
 | handoff surfaces | `protocol::HandoffObject` only | law #13 refuses a card that exists as prompt text |
 | child environment | names only, never values | `HandoffError::EnvNameNotAVariable` |
 | cost ceiling | a card sets at least one arm | `HandoffError::NoCostCeiling` |
+| turn identity inside a session | `t-<n>`, counting up from `t-1`, allocated by the sidecar and never by the driver | `serve::Live::run_turn` |
+| one prompt in flight | a single request is outstanding at a time, and an answer for anything else stops the call rather than being reordered into it | `acp::AcpError::OutOfOrder` |
+| credits | stay `null` for an external driver — a provider's currency is not the product's meter | `Timing::credits`, reasoning in `docs/external-backends.md` |
+| a frame reaches the parent | written and flushed on its own, so a reader sees progress while the turn runs instead of at the end | `serve::emit` |
+| a chunk reaches the terminal | pushed at once: a chunk with no newline is what a line-buffered terminal would otherwise hold back until the next line | `repl::Printer::event` |
+| the child's diagnostics | inherited from the terminal, never framed: driver logs cannot arrive on the wire as if they were events | `serve::Live::open` |
 
 ### On the machine
 
@@ -204,7 +211,10 @@ the list of limits it enforces.
 | concurrent sidecars | one per user and one per resolved workspace, refused rather than queued | `LockError::Contended` |
 | lock expiry | none: no TTL field exists, the kernel drops the `flock` with the descriptor | `platform::try_flock`, §6 |
 | a child's process group | the child leads the group named by its own pid, at spawn | `Group::spawn` |
-| stop rungs | two — ask, then end — with no default wait between them | `Running::stop` |
+| stop rungs | two — ask, then end — and the caller states the wait between them | `Running::stop` |
+| an ACP driver's environment | twelve names, listed in one place: `PATH`, `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `TERM`, `SHELL`, `TMPDIR` and the three `XDG_*` roots — enough to find its own sign-in state and cache, nothing else this machine carries | `serve::CHILD_ENV` |
+| who answers a permission request | the person reading the REPL; in `serve` there is nobody to ask, so the answer is a decline and the turn goes on without the tool | `repl::ask` · `serve::serve` |
+| a button the operator pointed at | answered by the `optionId` the agent itself sent, never by a position, so a narrower answer cannot become a wider grant | `acp::Decision::Choose` |
 | waiting inside a grace window | polled every `10` ms rather than blocked on | `child::REAP_TICK` |
 | platform conditionals | zero outside Linux, in either direction, across a closed tree list | law #1 (`xtask/src/platform.rs`) |
 
@@ -294,6 +304,78 @@ it produces is the case where the machine did not answer at all:
 
 A signal into a group that is already empty is not a refusal: `group_gone` reads it as the caller racing
 its own child's exit, and the ladder reports the exit it observed instead.
+
+The sidecar (`runtime/`) speaks to two audiences from one session, and the split is deliberate: why a
+session failed is a machine-facing English sentence a parent process can log, and what a person reads in a
+terminal is Vietnamese.
+
+`runtime/src/serve.rs` — `OpenError`, the reason a session was not opened:
+
+| Arm | Message |
+|---|---|
+| `OpenError::Start` | `the driver would not start: <error>` |
+| `OpenError::Refused`, a revision named | `<agent> speaks protocol version <found>, this build speaks 1` |
+| `OpenError::Refused`, no revision | `<agent> named no protocol version, so nothing was agreed to refuse` |
+| `OpenError::Protocol` | `the handshake failed: <error>` |
+
+`runtime/src/acp.rs` — the same client, one request in flight, and what it does when the stream disagrees:
+
+| Arm | Message |
+|---|---|
+| `AcpError::Transport` | `the pipe to the agent failed: <error>` |
+| `AcpError::UnexpectedEof` | `the agent closed its output mid-answer` |
+| `AcpError::UnusableFrame` | `a frame arrived that is neither answer nor request: <line>` |
+| `AcpError::OutOfOrder` | `an answer came for <found> while request <expected> was still outstanding` |
+| `AcpError::AgentError` | `the agent refused with code <code>: <message>` |
+
+`runtime/src/repl.rs` — the operator's own lines. `ready` and `refused` are the contract of the row that
+opened the first backend: a driver that changed its revision is noticed by whoever reads these, and by
+nobody else, so both are pinned character for character.
+
+| Case | Line |
+|---|---|
+| session opened | `ready · <name> <version> · acp/<revision> · hồ sơ <session-id> · <option>=<current> …` |
+| driver named no revision | the revision segment reads `acp/?` |
+| driver announced no name and no version | that segment is left out — `ready · acp/1 · hồ sơ s` — because a gap where a name belongs reads as a name |
+| revision mismatch | `refused · <name> trả về acp/<found>, bản này nói acp/1 — không gửi prompt nào` |
+| no revision named | `refused · <name> không nói phiên bản giao thức — không gửi prompt nào` |
+| a refusal with no name to show | `<name>` becomes `trình không tên` |
+| any other failure to open | `refused · <OpenError text> — không gửi prompt nào` |
+| the operator ended the session | `— tạm biệt` |
+
+Nothing in a `ready` line comes from a guess, and no machine path appears in one: a workspace travels as
+its leaf label, never as the directory.
+
+What each frame of a turn becomes on screen (`repl::line_for`):
+
+| Frame | Terminal line |
+|---|---|
+| `tool_call` | `· đang chạy <tool> <args>` — the argument text is absent when the driver sent none, so the line never ends in a space |
+| `tool_result` | `· <tool>: <word> — <first 120 characters of the summary>`, where `<word>` is `xong`, `lỗi` or `bị cắt`; the summary is omitted when empty |
+| `log` | `· <message>`, `! <message>`, `!! <message>` by level |
+| `turn_finished` | `— <word>[ · <n>s][ · <n> token][ · <n> credit]`, where `<word>` is `xong`, `lỗi` or `đã hủy` — an arm that was never measured is absent, not `0` |
+| `stream_closed` | `— luồng đóng: <word>` |
+| `stream_open` · `turn_started` · `text_delta` | no line — answer text prints as it arrives, and a session that opened is already announced by `ready` |
+
+A turn that ended in failure without producing a single frame gets one line from the loop itself
+(`!! <message>`); a failure that produced frames gets none, because the frame already said it and an
+operator who reads the same failure twice cannot tell whether two things went wrong.
+
+A permission request asks in the terminal, listing the buttons in the order the driver sent them:
+
+```
+cần phê duyệt: <title>              (“(lệnh không tên)” when the driver sent no title)
+  1. <option name>                  (an option with no name is listed by its kind)
+  2. <option name>
+  chọn số, y để cho phép một lần, n để từ chối (Enter = từ chối)
+```
+
+A number answers with the `optionId` of that button, `y` allows once, and everything else — `n`, an
+unparseable answer, a number outside the list, end of input — denies. An agent that offered no buttons is
+said so in the question itself, and the answer is a decline.
+
+`felinum-sidecar` exits `0` when the last turn completed, `1` when a session was refused or a turn failed,
+and `2` on a usage error — the three codes L02 allocates, and no others.
 
 Platform law (`xtask/src/platform.rs`), printed by the gate as `<path>:<line>: <finding>`:
 
@@ -440,10 +522,10 @@ a green lie.
 
 ## 8. Measured today, for reference
 
-Taken 2027-01-02 on this machine (`rustc 1.101.0`): gate `GATE: PASS (30 pass, 1 skip)` — the skip is
-`law #1 platform adapters` while its row is `DOING` — 189 declared tests (53 in the `protocol` library,
-14 of those on the record, 10 golden-byte; 4 in `process-tree`, 15 in `supervisor`, 14 in the law #1
-scanner), 77 tracked files, 87 files on disk, 26 Rust sources, 16 locked dependencies, `protocol` on its own
-with `serde` + `serde_json` as its only dependencies, `desktop` production build at 326.1 KiB for its
-largest asset. These are the numbers a later row has to move, not targets — none of them is a threshold
-anything enforces.
+Taken 2027-01-02 on this machine (`rustc 1.101.0`), on the committed tree with `GATE: PASS (31 pass, 0 skip)`
+— no check prints `SKIP` any more, every one of them has a row that is `DONE`: 267 declared tests (53 in the
+`protocol` library, 15 of those on the record, 10 golden-byte; 5 in `process-tree`, 16 in `supervisor`, 75 in
+the sidecar, 108 in `xtask`), 86 tracked files, 96 files on disk, 33 Rust sources, 16 locked dependencies,
+`protocol` on its own with `serde` + `serde_json` as its only dependencies, `desktop` production build at
+326.1 KiB for its largest asset. These are the numbers a later row has to move, not targets — none of them is
+a threshold anything enforces.
