@@ -1,0 +1,21 @@
+[package]
+name = "runtime"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[dependencies]
+process-tree = { path = "../process-tree" }
+protocol = { path = "../protocol" }
+serde = { version = "1.0", features = ["derive"] }
+# `preserve_order` is asked for here, not inherited: a capture written by the sidecar has to keep the
+# key order the wire was pinned with, whatever else in the workspace resolves serde_json first.
+serde_json = { version = "1.0", features = ["preserve_order"] }
+supervisor = { path = "../supervisor" }
+
+# The name the desktop app looks for next to its own executable, and the one `build-sidecar` is asked to
+# produce. Kept explicit because the file it comes from is underscored, as module files are.
+[[bin]]
+name = "felinum-sidecar"
+path = "src/bin/felinum_sidecar.rs"
