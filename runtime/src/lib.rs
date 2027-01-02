@@ -16,6 +16,8 @@ pub type Emit<'a> = &'a mut dyn FnMut(&protocol::Event);
 
 pub mod acp;
 pub mod backend;
+#[cfg(test)]
+pub(crate) mod fixtures;
 pub mod repl;
 pub mod serve;
 pub mod team;
