@@ -28,7 +28,7 @@ export type Event =
   | { type: "tool_call"; turn_id: string; call_id: string; tool: string; args: JsonValue }
   | { type: "tool_result"; turn_id: string; call_id: string; tool: string; status: ToolStatus; summary: string }
   | { type: "log"; turn_id: string | null; level: LogLevel; message: string }
-  | { type: "turn_finished"; turn_id: string; outcome: Outcome }
+  | { type: "turn_finished"; turn_id: string; outcome: Outcome; timing: Timing }
   | { type: "stream_closed"; outcome: Outcome };
 
 export type ToolStatus = "completed" | "failed" | "interrupted";
@@ -135,3 +135,37 @@ export type PlanUnit = {
  * work unit may run at all.
  */
 export type ApprovalMode = "ask" | "auto" | "full";
+
+/**
+ * What a run block spent, measured after the fact. The arms mirror `CostCap` one for one so a cap and
+ * its measurement read the same way: an arm stays null when the backend reported nothing for it,
+ * which is a different fact from a measured zero, and an all-null `Timing` is how a turn that reported
+ * nothing at all is written.
+ */
+export type Timing = {
+  seconds: number | null;
+  tokens: number | null;
+  credits: number | null;
+};
+
+/**
+ * One run block as the store and the sidebar see it.
+ * A turn that came out of an approved plan carries the unit it ran and the claim it held; a solo turn
+ * carries neither, and says so with `null` rather than with an empty string, so a search can tell the
+ * two apart. Which handoff card granted that claim is a join through the unit, not a second copy of
+ * the same fact.
+ */
+export type SessionRecord = {
+  record_id: string;
+  session_id: string;
+  turn_id: string;
+  unit_id: string | null;
+  backend: string;
+  lane: Lane;
+  jail: Jail;
+  egress: Egress;
+  lease: Lease | null;
+  outcome: Outcome;
+  timing: Timing;
+  body: string;
+};

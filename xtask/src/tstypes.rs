@@ -1349,6 +1349,8 @@ mod tests {
             "export type Lease = {",
             "export type LeaseMode =",
             "export type CostCap = {",
+            "export type Timing = {",
+            "export type SessionRecord = {",
             "export type Lane =",
             "export type Jail = \"enforced\" | \"non-enforced\";",
             "export type Egress = \"sidecar-resolved\" | \"provider-managed\";",

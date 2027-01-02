@@ -1,4 +1,4 @@
-import type { Event, LogLevel, Outcome, ToolStatus } from "../protocol";
+import type { Event, LogLevel, Outcome, Timing, ToolStatus } from "../protocol";
 import { patchOf, type PatchCall, type WireFrame } from "./mock";
 
 export type Step = {
@@ -14,7 +14,7 @@ export type Block =
   | { kind: "patch"; patch: PatchCall }
   | { kind: "log"; level: LogLevel; message: string }
   | { kind: "text"; text: string }
-  | { kind: "finished"; outcome: Outcome };
+  | { kind: "finished"; outcome: Outcome; timing: Timing | null };
 
 // Fold the NDJSON frames of one turn into renderable blocks. Nothing here knows about the UI: a frame
 // that arrives later simply extends the block list, which is what the live wire will do.
@@ -81,15 +81,16 @@ export function foldTurn(frames: WireFrame[]): Block[] {
       }
       case "turn_finished":
         flushSteps();
-        blocks.push({ kind: "finished", outcome: event.outcome });
+        blocks.push({ kind: "finished", outcome: event.outcome, timing: event.timing });
         break;
       case "stream_closed": {
         flushSteps();
         // A stream that closes with no turn end never got one: the backend died or refused before
         // `turn_finished`. Saying so is the only thing this frame can render, and it must not read as
-        // a second end of turn on a stream that already reported one.
+        // a second end of turn on a stream that already reported one. It reports no cost either, so
+        // the line carries the outcome alone.
         if (!blocks.some((block) => block.kind === "finished")) {
-          blocks.push({ kind: "finished", outcome: event.outcome });
+          blocks.push({ kind: "finished", outcome: event.outcome, timing: null });
         }
         break;
       }
@@ -135,4 +136,24 @@ export function stepsHeading(steps: Step[]): string {
     parts.push(`gọi ${steps.length - accounted} lệnh`);
   }
   return `Đã ${parts.join(" · ")}`;
+}
+
+/// The cost line of a finished turn, in the units the wire counts in. A backend that reported nothing
+/// gets an empty string rather than a row of zeroes, and `null` is a stream that never reached a turn
+/// end at all.
+export function timingLine(timing: Timing | null): string {
+  if (timing === null) {
+    return "";
+  }
+  const parts: string[] = [];
+  if (timing.seconds !== null) {
+    parts.push(`${timing.seconds}s`);
+  }
+  if (timing.tokens !== null) {
+    parts.push(`${timing.tokens} token`);
+  }
+  if (timing.credits !== null) {
+    parts.push(`${timing.credits} credit`);
+  }
+  return parts.join(" · ");
 }
