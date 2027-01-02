@@ -547,13 +547,15 @@ export const GATE_LINES: GateLine[] = [
   { t: "  law-5-registry-shape             PASS", ok: true },
   { t: "  law-8-panic-ratchet              PASS", ok: true },
   { t: "  law-14-dependency-licences       PASS", ok: true },
-  { t: "  law-13-handoff-is-wire-data      SKIP (T007 chưa DONE)", ok: false, skip: true },
+  { t: "  law-13-handoff-is-wire-data      PASS", ok: true },
   { t: "  law-13-handoff-is-wire-data-red-proof      PASS", ok: true },
   { t: "  law-12-palette-pin               PASS", ok: true },
   { t: "  law-12-palette-pin-red-proof     PASS", ok: true },
+  { t: "  law-10-manifest-floors           SKIP (T008 chưa DONE)", ok: false, skip: true },
+  { t: "  law-10-manifest-floors-red-proof PASS", ok: true },
   { t: "  secrets                          PASS", ok: true },
   { t: "  machine-paths                    PASS", ok: true },
-  { t: "GATE: PASS (26 pass, 1 skip)", ok: true },
+  { t: "GATE: PASS (28 pass, 1 skip)", ok: true },
 ];
 
 export const SLASH_COMMANDS: SlashCommand[] = [
