@@ -7,5 +7,5 @@
 {"v":1,"type":"tool_call","turn_id":"t-2","call_id":"c-8","tool":"noop","args":{}}
 {"v":1,"type":"tool_result","turn_id":"t-2","call_id":"c-8","tool":"noop","status":"interrupted","summary":"user stopped"}
 {"v":1,"type":"log","turn_id":"t-2","level":"error","message":"stream failed"}
-{"v":1,"type":"turn_finished","turn_id":"t-2","outcome":"cancelled"}
+{"v":1,"type":"turn_finished","turn_id":"t-2","outcome":"cancelled","timing":{"seconds":null,"tokens":null,"credits":null}}
 {"v":1,"type":"stream_closed","outcome":"failed"}

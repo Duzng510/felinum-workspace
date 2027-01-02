@@ -161,6 +161,7 @@ fn frame_at<T: DeserializeOwned>(text: &str, number: usize) -> Result<T, DecodeE
 mod tests {
     use super::*;
     use crate::event::{LogLevel, Outcome, ToolStatus};
+    use crate::record::Timing;
 
     fn sample() -> Vec<Event> {
         vec![
@@ -193,6 +194,11 @@ mod tests {
             Event::TurnFinished {
                 turn_id: "t-1".to_string(),
                 outcome: Outcome::Completed,
+                timing: Timing {
+                    seconds: Some(3),
+                    tokens: Some(120),
+                    credits: None,
+                },
             },
             Event::StreamClosed {
                 outcome: Outcome::Completed,

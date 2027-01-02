@@ -3,6 +3,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::record::Timing;
+
 /// The schema this build emits and accepts. A frame carrying any other value is refused, not guessed
 /// at: `Frame` reads it before the event itself is decoded.
 pub const SCHEMA_VERSION: u32 = 1;
@@ -61,6 +63,9 @@ pub enum Event {
     TurnFinished {
         turn_id: String,
         outcome: Outcome,
+        /// What the turn cost. The head row of a run block, so a stream that ends says what it took to
+        /// get there: an arm the backend never reported stays null rather than becoming a zero.
+        timing: Timing,
     },
     StreamClosed {
         outcome: Outcome,
@@ -94,6 +99,7 @@ pub enum Outcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::record::Timing;
 
     fn encode(event: &Event) -> String {
         let bytes = serde_json::to_vec(&Frame {
@@ -159,14 +165,45 @@ mod tests {
             encode(&Event::TurnFinished {
                 turn_id: "t-1".to_string(),
                 outcome: Outcome::Cancelled,
+                timing: Timing::default(),
             }),
-            r#"{"v":1,"type":"turn_finished","turn_id":"t-1","outcome":"cancelled"}"#
+            r#"{"v":1,"type":"turn_finished","turn_id":"t-1","outcome":"cancelled","timing":{"seconds":null,"tokens":null,"credits":null}}"#
         );
         assert_eq!(
             encode(&Event::StreamClosed {
                 outcome: Outcome::Failed,
             }),
             r#"{"v":1,"type":"stream_closed","outcome":"failed"}"#
+        );
+    }
+
+    #[test]
+    fn the_close_of_a_turn_says_what_the_turn_cost() {
+        let json = encode(&Event::TurnFinished {
+            turn_id: "t-1".to_string(),
+            outcome: Outcome::Completed,
+            timing: Timing {
+                seconds: Some(12),
+                tokens: Some(3_400),
+                credits: None,
+            },
+        });
+        assert_eq!(
+            json,
+            r#"{"v":1,"type":"turn_finished","turn_id":"t-1","outcome":"completed","timing":{"seconds":12,"tokens":3400,"credits":null}}"#
+        );
+    }
+
+    #[test]
+    fn a_turn_that_reported_nothing_is_recorded_as_nothing_not_as_zero() {
+        let json = encode(&Event::TurnFinished {
+            turn_id: "t-1".to_string(),
+            outcome: Outcome::Cancelled,
+            timing: Timing::default(),
+        });
+        assert_eq!(
+            json,
+            r#"{"v":1,"type":"turn_finished","turn_id":"t-1","outcome":"cancelled","timing":{"seconds":null,"tokens":null,"credits":null}}"#
         );
     }
 

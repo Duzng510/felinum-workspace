@@ -20,7 +20,7 @@ pub const HAPPY_PATH: &str = concat!(
     "{\"v\":1,\"type\":\"tool_call\",\"turn_id\":\"t-1\",\"call_id\":\"c-1\",\"tool\":\"list_dir\",\"args\":{\"path\":\"protocol/src\"}}\n",
     "{\"v\":1,\"type\":\"tool_result\",\"turn_id\":\"t-1\",\"call_id\":\"c-1\",\"tool\":\"list_dir\",\"status\":\"completed\",\"summary\":\"3 files\"}\n",
     "{\"v\":1,\"type\":\"log\",\"turn_id\":null,\"level\":\"info\",\"message\":\"workspace opened\"}\n",
-    "{\"v\":1,\"type\":\"turn_finished\",\"turn_id\":\"t-1\",\"outcome\":\"completed\"}\n",
+    "{\"v\":1,\"type\":\"turn_finished\",\"turn_id\":\"t-1\",\"outcome\":\"completed\",\"timing\":{\"seconds\":12,\"tokens\":3400,\"credits\":null}}\n",
     "{\"v\":1,\"type\":\"stream_closed\",\"outcome\":\"completed\"}\n",
 );
 
@@ -35,6 +35,6 @@ pub const EDGE_CASES: &str = concat!(
     "{\"v\":1,\"type\":\"tool_call\",\"turn_id\":\"t-2\",\"call_id\":\"c-8\",\"tool\":\"noop\",\"args\":{}}\n",
     "{\"v\":1,\"type\":\"tool_result\",\"turn_id\":\"t-2\",\"call_id\":\"c-8\",\"tool\":\"noop\",\"status\":\"interrupted\",\"summary\":\"user stopped\"}\n",
     "{\"v\":1,\"type\":\"log\",\"turn_id\":\"t-2\",\"level\":\"error\",\"message\":\"stream failed\"}\n",
-    "{\"v\":1,\"type\":\"turn_finished\",\"turn_id\":\"t-2\",\"outcome\":\"cancelled\"}\n",
+    "{\"v\":1,\"type\":\"turn_finished\",\"turn_id\":\"t-2\",\"outcome\":\"cancelled\",\"timing\":{\"seconds\":null,\"tokens\":null,\"credits\":null}}\n",
     "{\"v\":1,\"type\":\"stream_closed\",\"outcome\":\"failed\"}\n",
 );
