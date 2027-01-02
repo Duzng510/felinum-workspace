@@ -24,7 +24,8 @@ lane only and are labelled as such wherever they appear.
 ## Requirements
 
 - Linux only (Arch or Debian/Ubuntu). No Windows/macOS support.
-- Rust toolchain (repo gates run on stable; per-crate MSRV floors are still unmeasured, see `docs/SPEC.md` §1).
+- Rust toolchain (repo gates run on stable; every crate declares a `rust-version` floor and the gate measures
+  it against what the root `Cargo.lock` resolved — `docs/SPEC.md` §1).
   Locally verified with `rustc 1.101.0` / `cargo 1.101.0` on Arch Linux (2027-01-01).
 - Tauri 2 Linux prerequisites (needed once the native shell lands in `desktop/src-tauri`):
   Arch `webkit2gtk-4.1`, `libsoup3`, `gtk3`, `pkgconf`;
