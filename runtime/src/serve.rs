@@ -542,8 +542,12 @@ mod tests {
         }
     }
 
-    /// A driver that answers the handshake and one prompt in the shapes the real capture showed, then leaves.
-    /// This drives the pipes, the child environment, the framing and the turn mapper together.
+    /// A driver that answers the handshake and one prompt in the shapes the real capture showed, then stays up
+    /// for the next request and leaves with code 0 when the sidecar asks. The measured driver left with code 0
+    /// one rung earlier, on the end of its input, and both crates below pin that path; this child has to still
+    /// be running when `close` arrives, or the rung the test reads is the scheduler's rather than the ladder's.
+    /// Its handler is the script's first line so that no frame can reach the sidecar before it exists, since a
+    /// signal landing in that gap ends the child outright and only the exit code tells the two apart.
     fn answering_driver(dir: &Path) -> Backend {
         let update = |body: Value| json!({"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"ses_fake","update":body}});
         let thought = update(
@@ -564,6 +568,7 @@ mod tests {
             "felinum-fake-acp",
             &format!(
                 r#"#!/bin/sh
+trap 'exit 0' TERM
 while IFS= read -r line; do
   case "$line" in
     *'"method":"initialize"'*)
@@ -574,7 +579,8 @@ while IFS= read -r line; do
       ;;
     *'"method":"session/prompt"'*)
       printf '%s\n' '{thought}' '{tool}' '{done}' '{message}' '{answer}'
-      exit 0
+      sleep 30 &
+      wait
       ;;
   esac
 done
@@ -676,25 +682,28 @@ done
         );
 
         let stopped = live.close();
-        assert!(
-            matches!(
-                stopped,
-                Stopped::Exited { .. } | Stopped::Terminated { code: None }
-            ),
-            "the child was not reaped by the ladder: {stopped:?}"
+        // A rung records where the death was confirmed, not which signal was sent, so an ask that was really a
+        // kill still reads `Terminated`. The code is what separates them: this driver cleans up on request and
+        // leaves its own code behind, and one taken by force leaves none.
+        assert_eq!(
+            stopped,
+            Stopped::Terminated { code: Some(0) },
+            "a driver that cleans up when asked has to be reported as having answered the ask"
         );
         fs::remove_dir_all(&dir).expect("the scratch directory goes away");
     }
 
     #[test]
     fn a_driver_on_another_protocol_revision_is_refused() {
+        // The reply has to be one the driver was asked for: unsolicited, the child can leave before the
+        // sidecar's write lands and a broken pipe is what gets reported instead of this revision.
         let dir = scratch("refused");
         let backend = script(
             &dir,
             "felinum-wrong-version",
             r#"#!/bin/sh
+read -r _
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":2,"agentInfo":{"name":"Future","version":"9.0"}}}'
-exit 0
 "#,
         );
         let error = Live::open(&backend, &dir).expect_err("version 2 is not version 1");
@@ -714,13 +723,15 @@ exit 0
 
     #[test]
     fn a_driver_that_names_no_revision_is_refused_too() {
+        // The reply has to be one the driver was asked for: unsolicited, the child can leave before the
+        // sidecar's write lands and a broken pipe is what gets reported instead of this revision.
         let dir = scratch("silent");
         let backend = script(
             &dir,
             "felinum-no-version",
             r#"#!/bin/sh
+read -r _
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"agentInfo":{"name":"Mute","version":"1.0"}}}'
-exit 0
 "#,
         );
         let error =
