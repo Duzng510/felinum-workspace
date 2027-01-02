@@ -4,14 +4,22 @@
 //! revision, under which session — and a driver that answered with a different revision gets a `refused · …`
 //! line instead, before a prompt is ever sent. Both strings are pinned in the contract file, because an
 //! operator reading them is the only way a version drift is noticed at all.
+//!
+//! A `--plan` session adds the approval surface: [`approval_question`] shows every card once, [`run_plan`]
+//! records each answer on the stream and then runs one turn per card the answer cleared. An input that ends
+//! is a refusal, never a default yes.
 
 use std::io::{self, BufRead, Write};
 
-use protocol::{Event, LogLevel, Outcome, ToolStatus, Verdict};
+use protocol::{
+    CostCap, Event, HandoffCard, LeaseMode, LogLevel, Outcome, Scope, TeamPlanDag, ToolStatus,
+    Verdict,
+};
 use serde_json::Value;
 
 use crate::acp::{Decision, InitReport, PROTOCOL_VERSION, PermissionOption, Session};
 use crate::serve::OpenError;
+use crate::team::{Ledger, in_plan_order};
 
 /// The words a turn end is printed with. A cancelled turn and a failed one look the same in a terminal if
 /// nothing says which happened, and the difference is whether the operator retries or goes to look.
@@ -337,15 +345,260 @@ pub fn ask<R: BufRead, W: Write>(
     Ok(decide(&line, options))
 }
 
+/// What the operator's one answer to a plan means for the batch it was asked about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Batch {
+    /// One nod for the whole revision.
+    Approve,
+    /// Ask about each card, in the order the plan runs them.
+    Each,
+    /// Nothing runs.
+    Refuse,
+}
+
+/// Read the batch answer. Anything this build cannot place on a button refuses: the default is the answer
+/// that sends no work to a driver.
+pub fn batch_choice(answer: &str) -> Batch {
+    match answer.trim() {
+        "1" => Batch::Approve,
+        "2" => Batch::Each,
+        _ => Batch::Refuse,
+    }
+}
+
+/// A yes that has to be typed. An empty line, an `n`, and an answer that is neither are refusals.
+fn answered_yes(answer: &str) -> bool {
+    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes" | "1")
+}
+
+/// The revision as a person reads it: long enough to compare against the file they approved, short enough to
+/// read. The full stamp stays on the wire frame.
+fn short_revision(revision: &str) -> String {
+    let Some((algorithm, hex)) = revision.split_once(':') else {
+        return revision.to_string();
+    };
+    let head: String = hex.chars().take(4).collect();
+    if head.chars().count() == hex.chars().count() {
+        format!("{algorithm}:{head}")
+    } else {
+        format!("{algorithm}:{head}…")
+    }
+}
+
+/// The line that says what is being approved and what an edit costs: `revision` is the digest the plan's own
+/// bytes prove, so re-wording a unit retires the answer given for it.
+pub fn plan_header(plan: &TeamPlanDag) -> String {
+    format!(
+        "plan · {} · {} unit · {} — sửa plan là đổi hash, phê duyệt cũ mất hiệu lực",
+        plan.plan_id,
+        plan.units.len(),
+        short_revision(&plan.revision)
+    )
+}
+
+fn driver_word(backend: &str) -> &str {
+    backend.strip_prefix("acp:").unwrap_or(backend)
+}
+
+fn scope_words(scope: &Scope) -> String {
+    let mut parts = Vec::new();
+    if !scope.write.is_empty() {
+        parts.push(format!("write {}", scope.write.join(", ")));
+    }
+    if !scope.read.is_empty() {
+        parts.push(format!("read {}", scope.read.join(", ")));
+    }
+    if parts.is_empty() {
+        return "không phạm vi".to_string();
+    }
+    parts.join(" · ")
+}
+
+fn lease_word(mode: LeaseMode) -> &'static str {
+    match mode {
+        LeaseMode::SingleWriter => "single_writer",
+        LeaseMode::ReadOnly => "read_only",
+    }
+}
+
+fn cap_words(cap: CostCap) -> Option<String> {
+    let mut arms = Vec::new();
+    if let Some(seconds) = cap.seconds {
+        arms.push(format!("{seconds}s"));
+    }
+    if let Some(tokens) = cap.tokens {
+        arms.push(format!("{tokens}t"));
+    }
+    if let Some(credits) = cap.credits {
+        arms.push(format!("{credits}c"));
+    }
+    if arms.is_empty() {
+        return None;
+    }
+    Some(format!("cap {}", arms.join("/")))
+}
+
+/// One card, spelled out: what runs, what it may touch, under what claim, what ceiling, and what it asks the
+/// child to carry. This is the object the answer attaches to.
+pub fn card_line(card: &HandoffCard) -> String {
+    let mut parts = vec![
+        format!("  {} → {}", card.card_id, driver_word(&card.backend)),
+        format!("[{}]", scope_words(&card.scope)),
+        format!("lease {}", lease_word(card.lease.mode)),
+        card.lane.to_string(),
+        format!("jail {}", card.jail),
+        format!("egress {}", card.egress),
+    ];
+    if let Some(cap) = cap_words(card.cap) {
+        parts.push(cap);
+    }
+    if !card.env_allowlist.is_empty() {
+        parts.push(format!("env {}", card.env_allowlist.join(",")));
+    }
+    parts.join(" · ")
+}
+
+/// The one question a batch is answered with. `1` is the row's point: forty cards, one nod, and the nod is
+/// about the revision every one of them cites.
+pub fn approval_question(plan: &TeamPlanDag, cards: &[HandoffCard]) -> String {
+    let mut lines = vec![
+        plan_header(plan),
+        format!(
+            "cần phê duyệt · {} bàn giao trên plan {}",
+            cards.len(),
+            plan.plan_id
+        ),
+    ];
+    for card in cards {
+        lines.push(card_line(card));
+    }
+    lines.push("  1. duyệt cả plan  2. từng bàn giao  3. từ chối  (Enter = từ chối)".to_string());
+    lines.join("\n")
+}
+
+fn card_question(card: &HandoffCard) -> String {
+    format!(
+        "  duyệt {}? y = duyệt, n = từ chối (Enter = từ chối)",
+        card.card_id
+    )
+}
+
+/// The text a card's turn is run with: the unit the operator was shown — its objective and the paths the plan
+/// declared — never the card's own payload. A card cannot widen a turn by what it says about itself.
+pub fn turn_prompt(plan: &TeamPlanDag, card: &HandoffCard) -> Option<String> {
+    let unit = plan.unit(&card.unit_id)?;
+    let mut lines = vec![format!("{} (đơn vị {})", unit.objective, unit.unit_id)];
+    if !unit.scope.write.is_empty() {
+        lines.push(format!("write: {}", unit.scope.write.join(", ")));
+    }
+    if !unit.scope.read.is_empty() {
+        lines.push(format!("read: {}", unit.scope.read.join(", ")));
+    }
+    Some(lines.join("\n"))
+}
+
+/// Run a plan instead of free chat: one question for the batch, every answer recorded on the stream, then one
+/// turn per card the answer cleared.
+///
+/// The reader is the same one the prompts come off, and an input that ends refuses: nobody is assumed to have
+/// said yes. A card that is refused is not re-asked, and a unit behind a refused one reports `Blocked` rather
+/// than running anyway.
+pub fn run_plan(
+    reader: &mut impl BufRead,
+    writer: &mut impl Write,
+    plan: &TeamPlanDag,
+    cards: &[HandoffCard],
+    ledger: &mut Ledger,
+    turn: &mut dyn FnMut(&str, crate::Emit<'_>) -> Result<Outcome, String>,
+) -> io::Result<()> {
+    let mut printer = Printer::new(&mut *writer);
+    let mut failed: Option<io::Error> = None;
+
+    printer.break_line()?;
+    writeln!(printer.out, "{}", approval_question(plan, cards))?;
+    printer.out.flush()?;
+    let mut answer = String::new();
+    reader.read_line(&mut answer)?;
+    match batch_choice(&answer) {
+        Batch::Approve => ledger.approve_plan(cards),
+        Batch::Refuse => ledger.deny_plan(cards),
+        Batch::Each => {
+            for card in in_plan_order(plan, cards) {
+                printer.break_line()?;
+                writeln!(printer.out, "{}", card_question(card))?;
+                printer.out.flush()?;
+                let mut answer = String::new();
+                reader.read_line(&mut answer)?;
+                ledger.answer(&card.card_id, answered_yes(&answer));
+            }
+        }
+    }
+
+    // Every card's answer goes on the stream, including the ones that never run: the record of the decision
+    // is the point, not only the answers that went well.
+    for card in in_plan_order(plan, cards) {
+        let decided = Event::HandoffDecision {
+            turn_id: None,
+            card_id: card.card_id.clone(),
+            unit_id: card.unit_id.clone(),
+            plan_revision: ledger.revision().to_string(),
+            verdict: ledger.verdict(plan, cards, card),
+        };
+        if let Err(error) = printer.event(&decided) {
+            failed.get_or_insert(error);
+        }
+    }
+    printer.break_line()?;
+    if let Some(error) = failed.take() {
+        return Err(error);
+    }
+
+    let mut ran = 0;
+    for card in ledger.dispatchable(plan, cards) {
+        let Some(prompt) = turn_prompt(plan, card) else {
+            writeln!(
+                printer.out,
+                "!! bàn giao {} cites unit {} the plan does not carry",
+                card.card_id, card.unit_id
+            )?;
+            continue;
+        };
+        ran += 1;
+        let mut spoke = false;
+        let mut emit = |event: &Event| {
+            spoke = true;
+            if let Err(error) = printer.event(event) {
+                failed.get_or_insert(error);
+            }
+        };
+        let result = turn(&prompt, &mut emit);
+        printer.break_line()?;
+        if let Some(error) = failed.take() {
+            return Err(error);
+        }
+        if let Err(message) = result
+            && !spoke
+        {
+            writeln!(printer.out, "!! {message}")?;
+        }
+    }
+    if ran == 0 {
+        writeln!(printer.out, "— không bàn giao nào chạy")?;
+    }
+    printer.out.flush()
+}
+
 #[cfg(test)]
 mod tests {
+
     use std::cell::Cell;
     use std::rc::Rc;
 
-    use protocol::{SCHEMA_VERSION, Timing};
+    use protocol::{HandoffObject, Lease, SCHEMA_VERSION, Timing};
 
     use super::*;
     use crate::acp::ConfigOption;
+    use crate::fixtures::{GRANTED, batch, card, plan, scope};
 
     fn report() -> InitReport {
         InitReport {
@@ -946,5 +1199,296 @@ kể lại
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
+    }
+
+    #[test]
+    fn the_plan_question_shows_every_card_once_and_says_what_the_numbers_mean() {
+        let plan = plan(3);
+        let cards = batch(&plan, 3);
+        let read = approval_question(&plan, &cards);
+        let lines: Vec<&str> = read.lines().collect();
+        assert_eq!(
+            lines.len(),
+            cards.len() + 3,
+            "the question grew a row: {read}"
+        );
+        assert!(
+            lines[0].starts_with("plan · plan-t012 · 3 unit · sha256:"),
+            "{read}"
+        );
+        assert!(
+            lines[0].contains("sửa plan là đổi hash, phê duyệt cũ mất hiệu lực"),
+            "the header let an edit keep an approval: {read}"
+        );
+        let shown = lines[0]
+            .split("· sha256:")
+            .last()
+            .expect("the header states no revision")
+            .split(' ')
+            .next()
+            .expect("the revision ran into the prose")
+            .to_string();
+        assert_eq!(
+            shown.chars().count(),
+            5,
+            "the header printed something other than four digits and an ellipsis: {shown}"
+        );
+        assert!(shown.ends_with('…'), "the stamp was not shortened: {shown}");
+        assert!(
+            !read.contains(&plan.revision),
+            "the whole digest went to the terminal: {read}"
+        );
+        assert_eq!(
+            lines[1], "cần phê duyệt · 3 bàn giao trên plan plan-t012",
+            "{read}"
+        );
+        assert!(lines[2].contains("card-00 → opencode"), "{read}");
+        assert!(lines[2].contains("[write docs/u0.md]"), "{read}");
+        assert!(lines[2].contains("cap 600s"), "{read}");
+        assert!(lines[2].contains("env HOME,PATH"), "{read}");
+        assert_eq!(
+            lines.last(),
+            Some(&"  1. duyệt cả plan  2. từng bàn giao  3. từ chối  (Enter = từ chối)"),
+            "{read}"
+        );
+
+        assert_eq!(batch_choice("1"), Batch::Approve);
+        assert_eq!(batch_choice("2"), Batch::Each);
+        for answer in ["", "3", "x", "duyệt"] {
+            assert_eq!(
+                batch_choice(answer),
+                Batch::Refuse,
+                "an answer read as yes: {answer}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_card_line_names_the_claim_and_the_ceiling_the_way_the_wire_spells_them() {
+        let plan = plan(1);
+        let cards = batch(&plan, 1);
+        let on_wire = String::from_utf8(
+            HandoffObject::Card(cards[0].clone())
+                .encode()
+                .expect("encodes"),
+        )
+        .expect("frames are utf-8");
+        assert!(on_wire.contains(r#""mode":"single_writer""#), "{on_wire}");
+        let line = card_line(&cards[0]);
+        assert!(line.contains("lease single_writer"), "{line}");
+        assert!(line.contains("jail non-enforced"), "{line}");
+        assert!(line.contains("egress provider-managed"), "{line}");
+
+        let read_only = {
+            let mut narrowed = card("card-ro", "u-00", &plan);
+            narrowed.scope = scope(&[], &["docs/SPEC.md"]);
+            narrowed.lease = Lease {
+                mode: LeaseMode::ReadOnly,
+                paths: vec![],
+            };
+            narrowed.cap = CostCap::default();
+            card_line(&narrowed)
+        };
+        assert!(read_only.contains("lease read_only"), "{read_only}");
+        assert!(read_only.contains("[read docs/SPEC.md]"), "{read_only}");
+        assert!(
+            !read_only.contains("cap "),
+            "an unset ceiling was shown: {read_only}"
+        );
+    }
+
+    #[test]
+    fn a_batch_answer_is_asked_once_and_the_reader_that_ends_refuses() {
+        let plan = plan(3);
+        let cards = batch(&plan, 3);
+
+        let pushed = Rc::new(Cell::new(0));
+        let mut answers = Asked {
+            sink: std::io::Cursor::new(b"1\n".to_vec()),
+            pushed: &pushed,
+            seen_at_read: Cell::new(0),
+        };
+        let mut turns: Vec<String> = Vec::new();
+        let mut written = Vec::new();
+        let mut ledger = Ledger::new(&plan, GRANTED);
+        run_plan(
+            &mut answers,
+            &mut Pushing {
+                sink: &mut written,
+                pushed: pushed.clone(),
+            },
+            &plan,
+            &cards,
+            &mut ledger,
+            &mut |text, emit| {
+                turns.push(text.to_string());
+                emit(&Event::TextDelta {
+                    turn_id: "t".to_string(),
+                    text: "làm xong".to_string(),
+                });
+                Ok(Outcome::Completed)
+            },
+        )
+        .expect("the batch ran");
+        assert!(
+            answers.seen_at_read.get() > 0,
+            "the batch question was read before it was pushed to the terminal"
+        );
+        assert_eq!(turns.len(), 3, "one nod did not clear the batch: {turns:?}");
+        let read = String::from_utf8(written).expect("the transcript is utf-8");
+        assert_eq!(
+            read.matches("cần phê duyệt").count(),
+            1,
+            "forty cards were forty questions: {read}"
+        );
+        assert_eq!(
+            read.matches("· bàn giao card-").count(),
+            3,
+            "a decision went unrecorded: {read}"
+        );
+        assert_eq!(read.matches("đã duyệt").count(), 3, "{read}");
+        assert!(
+            read.contains("làm xong"),
+            "the turn's own answer was lost: {read}"
+        );
+
+        let mut nobody = std::io::Cursor::new(Vec::new());
+        let mut silent = Ledger::new(&plan, GRANTED);
+        let mut end_written = Vec::new();
+        let mut asked = 0;
+        run_plan(
+            &mut nobody,
+            &mut end_written,
+            &plan,
+            &cards,
+            &mut silent,
+            &mut |_text, _emit| {
+                asked += 1;
+                Ok(Outcome::Completed)
+            },
+        )
+        .expect("a refusal is a finished run");
+        assert_eq!(asked, 0, "an input that ended still dispatched a handoff");
+        let read = String::from_utf8(end_written).expect("the transcript is utf-8");
+        assert_eq!(read.matches(": từ chối").count(), 3, "{read}");
+        assert!(
+            !read.contains("đã duyệt"),
+            "an ended input approved: {read}"
+        );
+        assert!(
+            read.contains("— không bàn giao nào chạy"),
+            "a run that sent nothing said nothing: {read}"
+        );
+    }
+
+    #[test]
+    fn a_per_card_answer_runs_only_the_cards_it_said_yes_to() {
+        let plan = plan(3);
+        let mut cards = batch(&plan, 3);
+        // The file listed them newest-first: the operator is asked in the order the units run.
+        cards.reverse();
+        let mut answers = std::io::Cursor::new(b"2\ny\nn\ny\n".to_vec());
+        let mut ledger = Ledger::new(&plan, GRANTED);
+        let mut run_ids: Vec<String> = Vec::new();
+        let mut written = Vec::new();
+        run_plan(
+            &mut answers,
+            &mut written,
+            &plan,
+            &cards,
+            &mut ledger,
+            &mut |text, _emit| {
+                run_ids.push(text.to_string());
+                Ok(Outcome::Completed)
+            },
+        )
+        .expect("the batch ran");
+        assert_eq!(
+            run_ids,
+            ["unit 0 (đơn vị u-00)\nwrite: docs/u0.md".to_string()],
+            "a card said no and still ran: {run_ids:?}"
+        );
+        let read = String::from_utf8(written).expect("the transcript is utf-8");
+        let asked: Vec<String> = read
+            .lines()
+            .filter(|line| line.starts_with("  duyệt card-"))
+            .map(|line| {
+                line.trim_start_matches("  duyệt ")
+                    .chars()
+                    .take(7)
+                    .collect()
+            })
+            .collect();
+        assert_eq!(
+            asked,
+            ["card-00", "card-01", "card-02"],
+            "the cards were asked in the order the file listed them: {asked:?}"
+        );
+        assert_eq!(
+            read.matches("cần phê duyệt").count(),
+            1,
+            "the plan question was repeated for every card: {read}"
+        );
+        assert!(read.contains("· bàn giao card-01: từ chối"), "{read}");
+        assert!(
+            read.contains("· bàn giao card-02: bị chặn"),
+            "the unit behind a refusal was not reported as stopped: {read}"
+        );
+        assert_eq!(read.matches("duyệt card-").count(), 3, "{read}");
+    }
+
+    #[test]
+    fn a_turn_is_built_from_the_plan_and_never_from_the_card_that_asks_for_it() {
+        let plan = plan(2);
+        let mut asked = card("card-01", "u-01", &plan);
+        asked.backend = "acp:codex".to_string();
+        asked.scope = scope(&["elsewhere.md"], &["xtask/src/laws.rs"]);
+        let prompt = turn_prompt(&plan, &asked).expect("the unit is in the plan");
+        assert_eq!(
+            prompt, "unit 1 (đơn vị u-01)\nwrite: docs/u1.md",
+            "{prompt}"
+        );
+        assert!(
+            !prompt.contains("codex"),
+            "the card chose the driver: {prompt}"
+        );
+        assert!(
+            !prompt.contains("elsewhere.md") && !prompt.contains("laws.rs"),
+            "the card widened the turn: {prompt}"
+        );
+        let mut orphan = card("card-99", "u-01", &plan);
+        orphan.unit_id = "u-07".to_string();
+        assert!(
+            turn_prompt(&plan, &orphan).is_none(),
+            "a unit nobody approved was given a turn"
+        );
+    }
+
+    #[test]
+    fn a_card_that_reaches_past_its_unit_is_recorded_and_never_runs() {
+        let plan = plan(2);
+        let mut cards = batch(&plan, 2);
+        cards[0].scope.read.push("docs/SPEC.md".to_string());
+        let mut ledger = Ledger::new(&plan, GRANTED);
+        let mut ran = 0;
+        let mut written = Vec::new();
+        run_plan(
+            &mut "1\n".as_bytes(),
+            &mut written,
+            &plan,
+            &cards,
+            &mut ledger,
+            &mut |_text, _emit| {
+                ran += 1;
+                Ok(Outcome::Completed)
+            },
+        )
+        .expect("the batch ran");
+        assert_eq!(ran, 1, "a card outside the plan was handed to a driver");
+        let read = String::from_utf8(written).expect("the transcript is utf-8");
+        assert!(
+            read.contains("· bàn giao card-00: ngoài phạm vi"),
+            "the wider card was not recorded as what it is: {read}"
+        );
     }
 }

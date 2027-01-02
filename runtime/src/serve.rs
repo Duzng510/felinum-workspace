@@ -101,6 +101,7 @@ pub struct Live {
     session: Session,
     backend: Backend,
     workspace: String,
+    granted: EnvPlan,
     next_turn: u64,
 }
 
@@ -116,8 +117,9 @@ impl Live {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
-        let mut running = start(&mut command, &child_env(std::env::vars()))
-            .map_err(|error| OpenError::Start(error.to_string()))?;
+        let granted = child_env(std::env::vars());
+        let mut running =
+            start(&mut command, &granted).map_err(|error| OpenError::Start(error.to_string()))?;
         let stdin = running
             .stdin()
             .ok_or_else(|| OpenError::Start("the child has no input pipe".to_string()))?;
@@ -153,8 +155,16 @@ impl Live {
             session,
             backend: backend.clone(),
             workspace: workspace_label(cwd),
+            granted,
             next_turn: 0,
         })
+    }
+
+    /// The environment names this driver was actually born with. A handoff card may ask for these and no
+    /// others, and the honest answer to "was it granted?" is what the spawn carried, not what the plan
+    /// hoped for.
+    pub fn env_names(&self) -> impl Iterator<Item = &str> {
+        self.granted.names()
     }
 
     pub fn report(&self) -> &InitReport {
