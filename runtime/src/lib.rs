@@ -18,4 +18,5 @@ pub mod acp;
 pub mod backend;
 pub mod repl;
 pub mod serve;
+pub mod team;
 pub mod turn;
