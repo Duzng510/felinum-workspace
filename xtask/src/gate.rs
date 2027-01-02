@@ -838,6 +838,7 @@ mod tests {
                 "law-14-dependency-licences",
                 "law-13-handoff-is-wire-data",
                 "law-12-palette-pin",
+                "law-1-platform-adapters",
                 "law-10-manifest-floors",
             ]
         );

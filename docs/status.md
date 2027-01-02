@@ -162,18 +162,24 @@ numbers and their flags live here, not in a code comment.
 
 | Number | Applies to | State |
 |---|---|---|
-| `1.88` | `rust-version` floor, law #10 | **measured 2027-01-02**: declared on both members on disk (`protocol`, `xtask`); edition 2024 puts a hard `1.85` under it, so a floor below `1.85` cannot be honest |
+| `1.88` | `rust-version` floor, law #10 | **measured 2027-01-02**: declared on every member on disk (`process-tree`, `protocol`, `supervisor`, `xtask`); edition 2024 puts a hard `1.85` under it, so a floor below `1.85` cannot be honest |
+| `1.65` | the lowest floor the `process-tree` / `supervisor` graph could honestly claim (`libc` 0.2.192) | measured 2027-01-02 — the declared `1.88` sits above it deliberately, so one number covers every member and `supervisor` is not below the path dependency it builds on |
 | `520` bytes | law #11, per-entry ceiling in `TOOLS_JSON` | `SKIP (chưa đo)` — reference from another build, never measured against this catalog; headroom unmeasured |
 | `85` % of window | auto-compact trigger | `SKIP (chưa đo)` — reference from another build, no row of its own yet |
 | `130` s | fuzz wall budget | `SKIP (chưa đo)` — never run on a real workload |
 | store size, bytes per record | the retention budget the owner declined to invent | `SKIP (chưa đo)` — no database exists yet, so no row of `docs/status.md` §1 carries a cap |
 | lease TTL seconds | lease expiry and orphan recovery | `SKIP (chưa đo)` — the TTL is a floor above the longest turn, and no turn has been measured; see §6 for the mechanism that does not rely on it |
 | platform adapter test counts | per-OS spawn tests | `SKIP (chưa đo)` |
+| `0o700` dir, `0o600` file | the state directory and every lock inside it | decided 2027-01-02 — not a budget: the locks, the store and the wire captures hold the text of turns taken on this machine, so nothing they land in is group- or world-readable |
+| `24` characters | the readable prefix of a workspace lock name | decided 2027-01-02 — the identity is the 16 hex digits after it, so the prefix is a label for whoever opens the directory, not a ceiling a check enforces |
+| stop-ladder grace | the wait between `SIGTERM` and `SIGKILL` in `Running::stop` | **no number exists to measure** — decided 2027-01-02: no crate carries a default, the caller states the grace, so no law reads a threshold here. A floor would be one number tuned for one backend |
 | `250` lines | house-rules file ceiling | not enforced by any gate row; `docs/HOUSE_RULES.md` pins the edition, the check is human review |
 | `0` rows | `PANIC_DEBT` — tolerated `.unwrap()` outside `#[cfg(test)]` | measured 2027-01-02: the table is empty, so any new unwrap in a scanned tree is a finding |
 | `60` tokens | `tools/theme_pin.txt`, law #12 | measured 2027-01-02 |
 
-## 3. Wire caps
+## 3. Caps
+
+### On the wire
 
 | Cap | Value | Where it bites |
 |---|---|---|
@@ -184,6 +190,23 @@ numbers and their flags live here, not in a code comment.
 | handoff surfaces | `protocol::HandoffObject` only | law #13 refuses a card that exists as prompt text |
 | child environment | names only, never values | `HandoffError::EnvNameNotAVariable` |
 | cost ceiling | a card sets at least one arm | `HandoffError::NoCostCeiling` |
+
+### On the machine
+
+What a spawned process is and is not allowed to be. `docs/how-it-runs.md` explains the sequence; this is
+the list of limits it enforces.
+
+| Cap | Value | Where it bites |
+|---|---|---|
+| a child's environment | nothing inherited: `env_clear()`, then exactly the resolved allowlist | `EnvPlan::apply` |
+| an allowlisted name the parent lacks | dropped, not invented — a missing variable stays missing | `EnvPlan::resolve` |
+| the product's own namespace | every `FELINUM_` name is removed from both the allowlist and the parent | `env::HOST_PREFIX` |
+| concurrent sidecars | one per user and one per resolved workspace, refused rather than queued | `LockError::Contended` |
+| lock expiry | none: no TTL field exists, the kernel drops the `flock` with the descriptor | `platform::try_flock`, §6 |
+| a child's process group | the child leads the group named by its own pid, at spawn | `Group::spawn` |
+| stop rungs | two — ask, then end — with no default wait between them | `Running::stop` |
+| waiting inside a grace window | polled every `10` ms rather than blocked on | `child::REAP_TICK` |
+| platform conditionals | zero outside Linux, in either direction, across a closed tree list | law #1 (`xtask/src/platform.rs`) |
 
 ## 4. Refusal messages
 
@@ -237,6 +260,54 @@ code prints:
 | `UnknownUnit` | ``card cites unit `<id>`, which this plan does not declare`` |
 | `RevisionMismatch` | ``unit `<id>` is approved under <card_rev> but the plan is <plan_rev>`` |
 | `ScopeOutsidePlan` | ``unit `<id>` reaches path(s) <a, b> outside the approved revision: re-plan and ask again`` |
+
+Locks (`supervisor/src/locks.rs`): the words a sidecar prints when it is refused its own start.
+
+| Arm | Message |
+|---|---|
+| `LockError::Contended` | `` `<path>` is held by another instance: one sidecar per workspace, not two racing one tree`` |
+| `LockError::NoStateHome` | `no state directory to hold a lock in: <reason>` |
+| `LockError::Unavailable` | `` `<path>` could not be locked: <message>`` |
+
+The `<reason>` above comes from the state-directory lookup (`supervisor/src/platform.rs`), and none of its
+three strings quotes a path — the caller writes a log line, not a fixture:
+
+| Case | Message |
+|---|---|
+| `XDG_STATE_HOME` set but relative | `` `XDG_STATE_HOME` is set but is not an absolute path`` |
+| neither variable set | ``neither `XDG_STATE_HOME` nor `HOME` names a directory`` |
+| the directory could not be made | `the state directory could not be created: <error>` |
+
+`Unavailable` is never folded into `Contended`: a file that could not be opened is not evidence that
+somebody else holds it, and calling it contention would blame the other sidecar for a filesystem problem.
+The same separation runs the other way — a workspace path that does not resolve is `Unavailable`, because
+nothing could be holding a lock on a tree that is not there.
+
+The stop ladder (`supervisor/src/child.rs`) answers with an outcome rather than an error, so the only text
+it produces is the case where the machine did not answer at all:
+
+| Outcome | Message |
+|---|---|
+| `Exited` / `Terminated` / `Killed` | none — the rung that worked and the code the child left are the whole answer. `code: None` means a signal ended the process, which is a different fact from an exit status of `0` |
+| `Unconfirmed` after a refused signal | `the group would not take the request: <error>` · `the group would not take the end: <error>` |
+| `Unconfirmed` after both rungs | `the direct child is still running after the group was killed` |
+
+A signal into a group that is already empty is not a refusal: `group_gone` reads it as the caller racing
+its own child's exit, and the ladder reports the exit it observed instead.
+
+Platform law (`xtask/src/platform.rs`), printed by the gate as `<path>:<line>: <finding>`:
+
+| Finding | Message |
+|---|---|
+| a branch on a target this build does not have | `#[cfg] branches on <key> = "<value>", which is not a target this repository builds for` |
+| the same, spelled without a value | `#[cfg] branches on <word>, which is not a target this repository builds for` |
+| a platform key the law cannot read a value from | `#[cfg] branches on <key> without a value this law can read; Linux is the only target` |
+| a negated branch, which fails the same way | `#[cfg(not(…))] gates out <word>, which only ever takes one way on a Linux-only tree: <detail>` |
+| a Rust tree missing from the closed scan list | `<tree> holds Rust source and is outside SCAN_TREES, so law #1 never reads it` |
+| a snapshot with nothing to read | `law #1 read no Rust source, so no platform branch was checked` |
+
+The last row exists because an empty input is the easiest way for a scan to look clean: a gate that
+silently skipped a crate would print `PASS`, so a run that read no source is itself the finding.
 
 Approval (`protocol::ApprovalMode`): the three wire spellings are `ask`, `auto`, `full`. Anything else
 is refused at deserialize time rather than defaulted, so a typo in a setting cannot silently widen
@@ -307,6 +378,29 @@ declared here before it does.
 | a record is replayed | `record_id UNIQUE` makes it one row, so a retried write cannot double-count cost |
 | a lease expires or the holder crashes | **owner decision, 2027-01-02**: a wall-clock TTL alone never owns this — the sweep in the section below releases the lease and writes the release into the record, instead of deleting the row |
 | a backend binary is missing | the sidecar reports the missing lookup (`FELINUM_AGENT_BIN` or next to the executable) as an error; nothing falls back to a mock stream |
+| a sidecar dies while holding a lock | the kernel closes the open file description and the `flock` leaves with it — there is no stale lock to expire, sweep or delete, because no lock row was ever written |
+| the machine loses power mid-turn | the same as a kill: neither lock survives, and the stream ends with no `turn_finished` frame — which is already how a backend that died before finishing reads |
+| a child ignores the request | the ladder escalates to the unignorable signal, sent to the **group**, so the forks the child made go with it |
+| a child answers neither rung | `Unconfirmed` comes back and is reported as such — a stop nobody observed is never rendered as a clean one |
+| a signal finds the group already empty | read as success (`group_gone`): the caller is racing its own child's exit, and the ladder reports the exit it saw instead of an error |
+| a workspace path does not resolve | `Unavailable` carrying the kernel's reason, not `Contended`: a tree that is not there cannot be held by somebody else |
+| the sidecar dies before running the ladder | the group survives with nobody left to signal it. The group id equals the child's pid, so whoever knows what was started has one number to signal by hand; nothing automated does it yet. The sweep below closes it, with the lease row |
+
+### Losing a sidecar without leaving a lock
+
+A sidecar can be refused a start but never forced to clean up after its own death, because a process that
+is killed gets no chance to clean anything up. So the two locks are not records that have to be corrected:
+each is a held kernel lock, and the failure mode is handled by whatever releases a descriptor — the
+process exiting, in any direction.
+
+That is exactly why neither lock carries a time-to-live. A TTL would be a claim, made by a clock, about
+another process that is still running, and the two disagree in the direction that loses work: a sidecar
+whose lock expired while it was still writing would let a second one into the same tree.
+
+The group is a different case, and the honest statement is the last row above: creating a process group
+makes a child **stoppable by one signal**, not self-cleaning. Nothing today walks the groups a dead
+sidecar left behind. The row that turns that into an automatic recovery is the lease sweep, because it is
+the row that already has to answer "is this holder still this holder" without trusting a clock.
 
 ### Losing a lease without trusting a clock
 
@@ -346,8 +440,10 @@ a green lie.
 
 ## 8. Measured today, for reference
 
-Taken 2027-01-02 on this machine (`rustc 1.101.0`): gate `GATE: PASS (29 pass, 0 skip)`, 156 declared
-tests (53 in the `protocol` library, 14 of those on the record, 10 golden-byte), 67 tracked files, 15
-locked dependencies, `protocol` on its own with `serde` + `serde_json` as its only dependencies,
-`desktop` production build at 326.1 KiB for its largest asset. These are the numbers a later row has to
-move, not targets — none of them is a threshold anything enforces.
+Taken 2027-01-02 on this machine (`rustc 1.101.0`): gate `GATE: PASS (30 pass, 1 skip)` — the skip is
+`law #1 platform adapters` while its row is `DOING` — 189 declared tests (53 in the `protocol` library,
+14 of those on the record, 10 golden-byte; 4 in `process-tree`, 15 in `supervisor`, 14 in the law #1
+scanner), 77 tracked files, 87 files on disk, 26 Rust sources, 16 locked dependencies, `protocol` on its own
+with `serde` + `serde_json` as its only dependencies, `desktop` production build at 326.1 KiB for its
+largest asset. These are the numbers a later row has to move, not targets — none of them is a threshold
+anything enforces.

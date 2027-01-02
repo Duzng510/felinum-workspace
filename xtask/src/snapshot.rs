@@ -62,7 +62,14 @@ impl Snapshot {
                     .to_string(),
             ),
             repo_files: vec!["xtask/src/main.rs".to_string()],
-            sources: Vec::new(),
+            // A law that reads no source has nothing to be clean about, so the probe carries one file in a
+            // scanned tree: the "clean snapshot passes" test then proves the check reacts to the planted
+            // error and not to an empty input.
+            sources: vec![SourceFile {
+                path: "xtask/src/probe_source.rs".to_string(),
+                content: "//! A leaf with no platform branch.\n\npub fn value() -> u8 {\n    1\n}\n"
+                    .to_string(),
+            }],
             tracked: vec![SourceFile {
                 path: "README.md".to_string(),
                 content: "# felinum-workspace\n\nA sidecar and its desktop.\n".to_string(),
@@ -90,6 +97,24 @@ impl Snapshot {
                         "path+protocol#0.1.0".to_string(),
                         "registry+indexmap#2.15.0".to_string(),
                     ],
+                },
+                CrateNode {
+                    id: "path+process-tree#0.1.0".to_string(),
+                    name: "process-tree".to_string(),
+                    version: "0.1.0".to_string(),
+                    member: true,
+                    manifest_dir: Some("process-tree".to_string()),
+                    rust_version: Some("1.88".to_string()),
+                    deps: Vec::new(),
+                },
+                CrateNode {
+                    id: "path+supervisor#0.1.0".to_string(),
+                    name: "supervisor".to_string(),
+                    version: "0.1.0".to_string(),
+                    member: true,
+                    manifest_dir: Some("supervisor".to_string()),
+                    rust_version: Some("1.88".to_string()),
+                    deps: vec!["path+process-tree#0.1.0".to_string()],
                 },
                 CrateNode {
                     id: "registry+indexmap#2.15.0".to_string(),
