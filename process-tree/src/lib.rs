@@ -10,7 +10,7 @@
 
 use std::io;
 use std::os::unix::process::CommandExt;
-use std::process::{Child, ChildStderr, ChildStdout, Command, ExitStatus};
+use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus};
 
 /// How hard to ask a group to stop. The two numbers exist because a process that means to ignore the
 /// first does not make the second wrong.
@@ -85,6 +85,12 @@ impl Group {
     pub fn stderr(&mut self) -> Option<ChildStderr> {
         self.child.stderr.take()
     }
+
+    /// The pipe a child reads from. Whoever holds it decides when the child sees an end of input: dropping
+    /// it is the request, and the ladder in `supervisor` is what follows if the child ignores it.
+    pub fn stdin(&mut self) -> Option<ChildStdin> {
+        self.child.stdin.take()
+    }
 }
 
 /// Whether a process still counts as running. A zombie holds its pid while telling nothing, so a
@@ -112,7 +118,7 @@ pub fn group_gone(error: &io::Error) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::io::{BufRead, BufReader};
+    use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
 
@@ -196,6 +202,29 @@ mod tests {
         let mut group = Group::spawn(&mut shell("exit 3")).expect("sh spawns");
         let status = group.wait().expect("the child is waited for");
         assert_eq!(status.code(), Some(3));
+    }
+
+    #[test]
+    fn a_child_reads_what_is_written_and_sees_the_input_end() {
+        let mut command = shell("cat");
+        command.stdin(Stdio::piped());
+        let mut group = Group::spawn(&mut command).expect("sh spawns");
+        let mut sink = group.stdin().expect("stdin is piped");
+        let source = BufReader::new(group.stdout().expect("stdout is piped"));
+        writeln!(sink, "one line").expect("the pipe takes the write");
+        sink.flush().expect("the write reaches the child");
+        let line = source
+            .lines()
+            .next()
+            .expect("the child echoes")
+            .expect("the echo reads");
+        assert_eq!(line, "one line");
+        drop(sink);
+        let status = group.wait().expect("the child is reaped");
+        assert!(
+            status.success(),
+            "the child kept running after the write end of its own input closed"
+        );
     }
 
     #[test]
