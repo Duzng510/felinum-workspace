@@ -195,6 +195,7 @@ numbers and their flags live here, not in a code comment.
 | one prompt in flight | a single request is outstanding at a time, and an answer for anything else stops the call rather than being reordered into it | `acp::AcpError::OutOfOrder` |
 | credits | stay `null` for an external driver — a provider's currency is not the product's meter | `Timing::credits`, reasoning in `docs/external-backends.md` |
 | a frame reaches the parent | written and flushed on its own, so a reader sees progress while the turn runs instead of at the end | `serve::emit` |
+| a chunk reaches the terminal | pushed at once: a chunk with no newline is what a line-buffered terminal would otherwise hold back until the next line | `repl::Printer::event` |
 | the child's diagnostics | inherited from the terminal, never framed: driver logs cannot arrive on the wire as if they were events | `serve::Live::open` |
 
 ### On the machine

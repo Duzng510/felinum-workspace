@@ -222,6 +222,8 @@ impl<W: Write> Printer<W> {
         if let Event::TextDelta { text, .. } = event {
             if !text.is_empty() {
                 self.out.write_all(text.as_bytes())?;
+                // A chunk with no newline is what a line-buffered terminal holds back.
+                self.out.flush()?;
                 self.mid_line = true;
             }
             return Ok(());
@@ -320,6 +322,9 @@ pub fn ask<R: BufRead, W: Write>(
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
     use protocol::{SCHEMA_VERSION, Timing};
 
     use super::*;
@@ -786,6 +791,116 @@ kể lại
             Decision::Deny,
             "an input that ended cannot approve anything"
         );
+    }
+
+    #[test]
+    fn the_question_is_on_the_terminal_before_an_answer_is_read() {
+        let pushed = Rc::new(Cell::new(0));
+        let mut answers = Asked {
+            sink: std::io::Cursor::new(b"1\n".to_vec()),
+            pushed: &pushed,
+            seen_at_read: Cell::new(0),
+        };
+        let offered = options();
+        let chosen = ask(
+            &mut answers,
+            &mut Pushing {
+                sink: Vec::new(),
+                pushed: pushed.clone(),
+            },
+            &call(),
+            &offered,
+        )
+        .expect("an answer was read");
+        assert_eq!(
+            chosen,
+            Decision::Choose {
+                option_id: offered[0].id.clone()
+            },
+            "the numbered answer picked a different button"
+        );
+        assert!(
+            answers.seen_at_read.get() > 0,
+            "the reader was reached before the question was pushed out",
+        );
+    }
+
+    /// A writer that counts what it has actually pushed, so a reader can tell whether it was shown anything.
+    struct Pushing<W: Write> {
+        sink: W,
+        pushed: Rc<Cell<usize>>,
+    }
+
+    impl<W: Write> Write for Pushing<W> {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.sink.write(buf)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.pushed.set(self.pushed.get() + 1);
+            self.sink.flush()
+        }
+    }
+
+    /// A reader that records how much had been pushed at the moment it was first asked for an answer.
+    struct Asked<'a, R: io::BufRead> {
+        sink: R,
+        pushed: &'a Cell<usize>,
+        seen_at_read: Cell<usize>,
+    }
+
+    impl<R: io::BufRead> io::Read for Asked<'_, R> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            self.seen_at_read.set(self.pushed.get());
+            self.sink.read(buf)
+        }
+    }
+
+    impl<R: io::BufRead> io::BufRead for Asked<'_, R> {
+        fn fill_buf(&mut self) -> io::Result<&[u8]> {
+            self.seen_at_read.set(self.pushed.get());
+            self.sink.fill_buf()
+        }
+
+        fn consume(&mut self, amt: usize) {
+            self.sink.consume(amt);
+        }
+    }
+
+    #[test]
+    fn an_arriving_chunk_shows_on_the_terminal_before_the_turn_ends() {
+        let mut screen = Screen::default();
+        let mut printer = Printer::new(&mut screen);
+        printer
+            .event(&Event::TextDelta {
+                turn_id: "t-1".to_string(),
+                text: "xin ".to_string(),
+            })
+            .expect("the terminal takes the chunk");
+        assert_eq!(
+            String::from_utf8(screen.shown.clone()).expect("the answer is text"),
+            "xin ",
+            "a chunk was held back to be shown with a later line",
+        );
+    }
+
+    /// A terminal that shows only what has been pushed out, which is what a line-buffered writer does.
+    #[derive(Default)]
+    struct Screen {
+        buffered: Vec<u8>,
+        shown: Vec<u8>,
+    }
+
+    impl Write for Screen {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.buffered.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.shown.append(&mut self.buffered);
+            Ok(())
+        }
     }
 
     #[derive(Default)]

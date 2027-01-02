@@ -362,6 +362,65 @@ mod tests {
     }
 
     #[test]
+    fn every_frame_reaches_the_reader_before_the_next_one_is_ready() {
+        let mut screen = Pushed::default();
+        for event in [
+            open_frame(),
+            Event::TextDelta {
+                turn_id: "t-1".to_string(),
+                text: "xin".to_string(),
+            },
+            Event::TurnFinished {
+                turn_id: "t-1".to_string(),
+                outcome: Outcome::Completed,
+                timing: Timing {
+                    seconds: Some(1),
+                    tokens: None,
+                    credits: None,
+                },
+            },
+        ] {
+            emit(&mut screen, &event).expect("the frame is written");
+            assert!(
+                screen.held.is_empty(),
+                "a frame stayed in the buffer: {} line(s) unread by the parent",
+                screen.held.len(),
+            );
+        }
+        assert_eq!(
+            decode_all(&screen.shown).expect("the stream reads back"),
+            decode_all(&screen.all()).expect("the same bytes in order"),
+        );
+    }
+
+    /// A pipe that only carries what has been pushed out, which is what a parent reading the sidecar sees.
+    #[derive(Default)]
+    struct Pushed {
+        held: Vec<u8>,
+        shown: Vec<u8>,
+    }
+
+    impl Pushed {
+        fn all(&self) -> Vec<u8> {
+            let mut both = self.shown.clone();
+            both.extend_from_slice(&self.held);
+            both
+        }
+    }
+
+    impl Write for Pushed {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.held.extend_from_slice(buf);
+            Ok(buf.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            self.shown.append(&mut self.held);
+            Ok(())
+        }
+    }
+
+    #[test]
     fn the_loop_opens_a_stream_answers_each_line_and_closes_it() {
         let mut written = Vec::new();
         let mut prompts = Vec::new();
