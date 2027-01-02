@@ -123,9 +123,26 @@ fn frame(content: &str) -> SourceFile {
     }
 }
 
-const PLAN: &str = r#"{"v":1,"type":"team_plan","plan_id":"probe-plan","revision":"rev-1","units":[{"unit_id":"u1","objective":"sửa ci.yml","depends_on":[],"scope":{"write":[".github/workflows/ci.yml"],"read":[]}}]}"#;
+/// The revision `plan(REV)` proves about itself, by `TeamPlanDag::digest()` over its own bytes. A probe
+/// carrying any other stamp trips the derivation rule instead of the rule it plants, so
+/// `the_probe_plan_states_the_revision_it_proves` pins this to the type.
+const REV: &str = "sha256:7f03fd1023fad7b17b3d2e2472d5217d8d2b9ddf314174adce675a7180382ced";
 
-const CARD: &str = r#"{"v":1,"type":"handoff_card","card_id":"probe-card","unit_id":"u1","plan_revision":"rev-1","backend":"opencode","lane":"external","jail":"non-enforced","egress":"provider-managed","scope":{"write":[".github/workflows/ci.yml"],"read":[]},"lease":{"mode":"single_writer","paths":[".github/workflows/ci.yml"]},"env_allowlist":["HOME"],"cap":{"seconds":600,"tokens":null,"credits":null}}"#;
+/// A revision no committed plan states.
+const REV_UNSTATED: &str =
+    "sha256:0000000000000000000000000000000000000000000000000000000000000000";
+
+fn plan(revision: &str) -> String {
+    format!(
+        r#"{{"v":1,"type":"team_plan","plan_id":"probe-plan","revision":"{revision}","units":[{{"unit_id":"u1","objective":"sửa ci.yml","depends_on":[],"scope":{{"write":[".github/workflows/ci.yml"],"read":[]}}}}]}}"#
+    )
+}
+
+fn card(plan_revision: &str) -> String {
+    format!(
+        r#"{{"v":1,"type":"handoff_card","card_id":"probe-card","unit_id":"u1","plan_revision":"{plan_revision}","backend":"opencode","lane":"external","jail":"non-enforced","egress":"provider-managed","scope":{{"write":[".github/workflows/ci.yml"],"read":[]}},"lease":{{"mode":"single_writer","paths":[".github/workflows/ci.yml"]}},"env_allowlist":["HOME"],"cap":{{"seconds":600,"tokens":null,"credits":null}}}}"#
+    )
+}
 
 fn plan_and_card(plan: &str, card: &str) -> Vec<SourceFile> {
     vec![frame(&format!("{plan}\n{card}"))]
@@ -137,29 +154,42 @@ pub fn plant_unparsable_card(snap: &mut Snapshot) {
 }
 
 pub fn plant_missing_non_enforced_flag(snap: &mut Snapshot) {
-    let widened = CARD.replace(r#""jail":"non-enforced""#, r#""jail":"enforced""#);
-    snap.tracked.append(&mut plan_and_card(PLAN, &widened));
+    let widened = card(REV).replace(r#""jail":"non-enforced""#, r#""jail":"enforced""#);
+    snap.tracked
+        .append(&mut plan_and_card(&plan(REV), &widened));
 }
 
 pub fn plant_write_without_lease(snap: &mut Snapshot) {
-    let unleased = CARD.replace(r#""mode":"single_writer""#, r#""mode":"read_only""#);
-    snap.tracked.append(&mut plan_and_card(PLAN, &unleased));
+    let unleased = card(REV).replace(r#""mode":"single_writer""#, r#""mode":"read_only""#);
+    snap.tracked
+        .append(&mut plan_and_card(&plan(REV), &unleased));
 }
 
 pub fn plant_card_as_prompt_text(snap: &mut Snapshot) {
     snap.tracked.push(SourceFile {
         path: "skills/felinum/SKILL.md".to_string(),
-        content: format!("Pass the work on like this:\n\n```json\n{CARD}\n```\n"),
+        content: format!(
+            "Pass the work on like this:\n\n```json\n{}\n```\n",
+            card(REV)
+        ),
     });
 }
 
 pub fn plant_card_outside_its_plan(snap: &mut Snapshot) {
-    let orphan = CARD.replace(r#""plan_revision":"rev-1""#, r#""plan_revision":"rev-9""#);
-    snap.tracked.append(&mut plan_and_card(PLAN, &orphan));
+    snap.tracked
+        .append(&mut plan_and_card(&plan(REV), &card(REV_UNSTATED)));
 }
 
 pub fn plant_card_without_a_plan(snap: &mut Snapshot) {
-    snap.tracked.push(frame(CARD));
+    snap.tracked.push(frame(&card(REV)));
+}
+
+/// The plan a reviewer approved, with one objective reworded after the fact and the old stamp left on
+/// it. This is what a plan-level approval has to survive: nothing may read a nod against new bytes.
+pub fn plant_plan_reworded_under_its_revision(snap: &mut Snapshot) {
+    let reworded = plan(REV).replace("sửa ci.yml", "sửa ci.yml và sửa gate");
+    snap.tracked
+        .append(&mut plan_and_card(&reworded, &card(REV)));
 }
 
 pub const REDS: &[crate::laws::RedCase] = &[
@@ -187,12 +217,26 @@ pub const REDS: &[crate::laws::RedCase] = &[
         name: "card with no committed plan behind it",
         plant: plant_card_without_a_plan,
     },
+    crate::laws::RedCase {
+        name: "plan reworded under the revision it still states",
+        plant: plant_plan_reworded_under_its_revision,
+    },
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::snapshot::Snapshot;
+    use protocol::HandoffObject;
+
+    #[test]
+    fn the_probe_plan_states_the_revision_it_proves() {
+        let Ok(HandoffObject::Plan(parsed)) = HandoffObject::decode(&plan(REV)) else {
+            panic!("the probe plan has to read back as a plan: {REV}");
+        };
+        assert_eq!(parsed.revision, parsed.digest());
+        assert_eq!(parsed.validate(), Ok(()));
+    }
 
     #[test]
     fn a_snapshot_without_handoff_data_has_nothing_to_find() {
@@ -244,7 +288,23 @@ mod tests {
         plant_card_outside_its_plan(&mut snap);
         let report = check(&snap);
         assert_eq!(report.len(), 1, "{report:?}");
-        assert!(report[0].contains("approved under rev-9"), "{report:?}");
+        assert!(
+            report[0].contains(&format!("approved under {REV_UNSTATED}")),
+            "{report:?}"
+        );
+    }
+
+    #[test]
+    fn a_plan_reworded_under_its_own_revision_is_a_finding() {
+        let mut snap = Snapshot::probe();
+        plant_plan_reworded_under_its_revision(&mut snap);
+        let report = check(&snap);
+        assert_eq!(report.len(), 1, "{report:?}");
+        assert!(
+            report[0].contains("is not this plan's own digest"),
+            "{report:?}"
+        );
+        assert!(report[0].contains("plan probe-plan"), "{report:?}");
     }
 
     #[test]
@@ -259,7 +319,8 @@ mod tests {
     #[test]
     fn a_card_and_plan_that_agree_report_nothing() {
         let mut snap = Snapshot::probe();
-        snap.tracked.append(&mut plan_and_card(PLAN, CARD));
+        snap.tracked
+            .append(&mut plan_and_card(&plan(REV), &card(REV)));
         assert_eq!(check(&snap), Vec::<String>::new());
     }
 
@@ -275,7 +336,7 @@ mod tests {
     fn a_frame_on_a_wrong_schema_version_is_refused() {
         let mut snap = Snapshot::probe();
         snap.tracked
-            .push(frame(&CARD.replace(r#""v":1,"#, r#""v":2,"#)));
+            .push(frame(&card(REV).replace(r#""v":1,"#, r#""v":2,"#)));
         let report = check(&snap);
         assert_eq!(report.len(), 1, "{report:?}");
         assert!(report[0].contains("schema 2"), "{report:?}");

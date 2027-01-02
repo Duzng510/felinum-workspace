@@ -37,13 +37,16 @@ card that claims one it never got; the per-unit spawn belongs to the row that sp
   `validate()` rather than only in the approval path is deliberate: law #13 already runs every committed
   frame under `fixtures/protocol/` through `protocol` itself, so the forgery check is enforced by the gate
   with no new law and no new code in `xtask` beyond the planted red case.
-- Consequences, all in the same commit: `fixtures/protocol/handoff.ndjson` line 1 carries a revision it can
-  prove (its current `8f3a91c2` is a hand-written token); the probe plan in `xtask/src/handoff.rs:126` and the
-  fixtures across `protocol/src/handoff.rs` tests move to real digests, so a probe that is supposed to be
-  clean stays clean for the right reason. `HandoffError` gains one arm naming the field to fix, in keeping
-  with "every arm points at a field the owner has to fix" (`handoff.rs:469`).
-- `TeamPlanDag::order()` returns the units in dependency order. `cycle()` already computes the settled set
-  to prove the graph is acyclic; `order()` is the same walk with its output kept. T030 builds waves on it.
+- Consequences, all in the same commit: `fixtures/protocol/handoff.ndjson` line 1 now carries a revision it
+  can prove (it was the hand-written token `8f3a91c2`) and the three cards cite it; the `PLAN`/`CARD` probe
+  constants in `xtask/src/handoff.rs` became `plan(revision)` / `card(plan_revision)` builders around one
+  `REV` constant, pinned against the type by `the_probe_plan_states_the_revision_it_proves`, so a clean probe
+  stays clean for the right reason; the fixtures in `protocol/src/handoff.rs` tests stamp themselves in
+  `sample_plan()`. `HandoffError` gains `RevisionNotDerived { stated, digest }`, one arm naming the fix to
+  make, in keeping with "every arm points at a field the owner has to fix".
+- `TeamPlanDag::order()` returns the units in dependency order, ties broken by `unit_id`. It replaces the
+  private `cycle()`: one walk, and the cycle arm now names the units left over (`AGENTS.md` law #13's red
+  cases went from 6 to 7 with the reworded-plan plant). T030 builds waves on it.
 
 ## The approval ledger — `runtime/src/team/`
 
