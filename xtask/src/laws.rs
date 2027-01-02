@@ -5,6 +5,7 @@ use crate::handoff;
 use crate::licences;
 use crate::msrv;
 use crate::palette;
+use crate::platform;
 use crate::registry;
 use crate::snapshot::{Dependency, Snapshot};
 
@@ -27,7 +28,7 @@ pub const PANIC_TREES: &[&str] = &[];
 
 /// Closed floor list: every workspace member whose `rust-version` law #10 measures. A crate joining
 /// `[workspace] members` joins this list in the same commit that lands it.
-pub const MSRV_CRATES: &[&str] = &["protocol", "xtask"];
+pub const MSRV_CRATES: &[&str] = &["process-tree", "protocol", "supervisor", "xtask"];
 
 /// A row is one tolerated `.unwrap()` outside `#[cfg(test)]`. Opened at its full size; it may only shrink.
 pub const PANIC_DEBT: &[(&str, usize)] = &[];
@@ -134,6 +135,12 @@ pub const LAWS: &[Law] = &[
                 plant: palette::plant_dropped_token,
             },
         ],
+    },
+    Law {
+        name: "law #1 platform adapters",
+        owner_row: "T010",
+        check: platform::check,
+        reds: platform::REDS,
     },
     Law {
         name: "law #10 manifest floors",

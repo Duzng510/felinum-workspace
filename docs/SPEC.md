@@ -23,8 +23,9 @@ Rust monorepo + Tauri 2 + React 19. Linux only: không build, không CI, không 
 
 | Crate | `rust-version` | Ghi chú |
 |---|---|---|
-| `supervisor`, `process-tree` | 1.77 | **chưa đo** — đo từ `Cargo.lock` root |
-| `provider-plane` | 1.85 | **chưa đo** — như trên |
+| `provider-plane` | 1.85 | **chưa đo** — đo từ `Cargo.lock` root khi crate hạ |
+| `process-tree` | 1.88 | **đã đo ở T010** — graph chỉ đòi `1.65` (`libc` 0.2.192); khai `1.88` để một floor duy nhất phủ toàn workspace |
+| `supervisor` | 1.88 | **đã đo ở T010** — path dep `process-tree` đòi `1.88`, manifest khai đúng số đó |
 | `protocol` | 1.88 | **đã đo ở T008** — graph đòi 1.85 (`indexmap` 2.15.0, `hashbrown` 0.17.2), manifest khai 1.88 |
 | `runtime`, `tool-runtime` | 1.88 | **chưa đo** — ceiling do graph đặt |
 | `xtask` | 1.88 | **đã đo ở T008** — graph đòi 1.88 chính từ path dep `protocol`: nâng floor của `protocol` lên 1.89 là `xtask` đỏ |
@@ -172,7 +173,8 @@ Mỗi check chỉ có **ba trạng thái**: `PASS`, `FAIL`, `SKIP (<reason>)` (v
 | `OS_ALLOWED` | bảng data trong `xtask/src/laws.rs` | T022 |
 | `PANIC_DEBT` | bảng trong `laws.rs` — một row = một unwrap được tha | T002 |
 | `PANIC_TREES` | danh sách cây trong `xtask/src/laws.rs` — hằng số hạ **cùng luật panic ở T002**, bản đầu **rỗng**; cây `fuzz/` được *thêm vào* danh sách ở **T037** khi fuzz tồn tại (§2 khai `fuzz/` chỉ có path dep nội bộ). `docs/` đứng ngoài luật này theo luật panic chứ không nhờ danh sách — nó chứa markdown, không có code path | T002 · T037 |
-| `MSRV_CRATES` | danh sách đóng trong `xtask/src/laws.rs` — crate được law #10 chấm. Bản đầu gồm hai thành viên có mặt trên đĩa (`protocol`, `xtask`); crate vào `[workspace] members` thì vào danh sách **cùng PR** hạ nó, luật đỏ ở cả hai chiều lệch. `fuzz/` đứng ngoài cho tới khi §8 chốt | T008 · T037 |
+| `MSRV_CRATES` | danh sách đóng trong `xtask/src/laws.rs` — crate được law #10 chấm. Từ **T010** gồm bốn thành viên có mặt trên đĩa (`process-tree`, `protocol`, `supervisor`, `xtask`); crate vào `[workspace] members` thì vào danh sách **cùng PR** hạ nó, luật đỏ ở cả hai chiều lệch. `fuzz/` đứng ngoài cho tới khi §8 chốt | T008 · T037 |
+| `SCAN_TREES` | danh sách đóng trong `xtask/src/laws.rs` — chín cây Rust law #1 được phép đọc, định nghĩa ở §2. `xtask/src/platform.rs` giữ nửa chiều ngược: `OUTSIDE_RUST_LANE` là bốn prefix loại tường minh, và một cây `<crate>/src` có `.rs` trên đĩa mà không có trong `SCAN_TREES` là finding. Danh sách phải sửa **cùng commit** hạ một crate Rust mới | T010 |
 | `EGRESS_TOOLS` | hằng số trong `tool-runtime`, danh sách **tool mà chính sidecar dial ra ngoài**, không phải một con số: ba tên ở T025 (`fetch` · `web_search` · `youtube_latest`) và T035 thêm `browse` vào **cùng commit** hạ tool đó — `browse` có mặt ở đây vì sidecar tự fetch rồi mới serve loopback, port loopback là bước nhảy thứ hai chứ không phải nguồn egress. Danh sách **không** gồm tiến trình con do `run_command` sinh: lệnh của user thoát theo luật sandbox/lệnh riêng, không đi qua catalog này | T025 · T035 |
 | `TOOLS_JSON` | catalog trong `tool-runtime` | T018 |
 | `list_cloud_models` | hàm adapter trong `provider-plane` — tên wire-call thật phải lấy từ capture, đừng đoán endpoint | T021 |

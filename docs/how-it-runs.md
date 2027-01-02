@@ -1,0 +1,140 @@
+# How it runs
+
+One page that follows work from the moment it is asked for to the moment nothing of it is left running.
+Each step names the crate that owns it, so a reader with a bug report knows where to look before opening
+a file. The literal strings — refusal messages, caps, recovery rows — are in `docs/status.md`; this page
+is the sequence, not the contract.
+
+## The pieces
+
+| Piece | Owns |
+|---|---|
+| `process-tree` | the process group a child leads, and the only way to signal it |
+| `supervisor` | the two locks, the child's environment, the spawn and the stop ladder |
+| `protocol` | the frame every step travels in, and the record a finished turn leaves behind |
+| `runtime` | the sidecar loop that ties a turn to a backend and a store |
+| `desktop/` | the window: asks for work, streams what comes back, offers the stop |
+
+Dependencies run one way. `supervisor` calls `process-tree` to start something and never the reverse;
+neither reads `protocol`, so a change to the wire cannot break the code that stops a runaway child.
+
+## Before anything starts: two locks
+
+Two questions get answered at startup, and each has exactly one file as its answer.
+
+| Lock | Question | Held by |
+|---|---|---|
+| `instance.lock` | is another sidecar already running as this user? | `flock` in `$XDG_STATE_HOME/felinum/` |
+| `workspaces/<name>-<hash>.lock` | is another sidecar already working in this tree? | `flock` in the same directory, one file per resolved workspace |
+
+Both are `flock(LOCK_EX | LOCK_NB)` on a file the process keeps open. That choice buys the hard part:
+the kernel owns expiry, so a sidecar that is killed, crashes, or loses power leaves no lock behind. This
+is why neither lock carries a time-to-live — a TTL here would be a guess about another process, and a
+clock is not evidence about it. The per-file lease is a different object, because a lease has to survive
+the sidecar restarting; that one is covered by the identity-and-sweep rule in `docs/status.md` §6.
+
+Contention is a refusal, never a queue. A second sidecar told to work in a locked tree exits with
+`Contended`; waiting would look identical to working, and then two turns would land on one checkout.
+
+The workspace is named by the resolved path, not the string that was typed: a symlink, a nested checkout
+and a renamed directory each get their own file, and the readable prefix of the name is only there so a
+human opening the directory can guess what holds it.
+
+## What the child is allowed to see
+
+A child never inherits the environment it was launched into. `EnvPlan` resolves a list of **names**
+against the parent's actual environment and hands the child exactly those, after `env_clear()`:
+
+- names come from the handoff card, and a card carries names only — never values (`docs/orchestration.md`);
+- every name starting with `FELINUM_` is dropped on both sides, so the product's own settings cannot
+  reach a backend that would then read them back as its own;
+- a name the parent does not carry is dropped rather than invented, so a typo in an allowlist produces a
+  child that lacks a variable — visible — instead of a child with an empty one — mysterious;
+- the resolved list is sorted, so two runs of the same plan start two children in the same state.
+
+The point is not secrecy for its own sake. The desktop holds provider tokens the sidecar has no reason to
+pass on, and a backend CLI that inherits a token tends to use it whether or not anyone authorised that.
+
+## The one place a child is born
+
+Everything that runs a program goes through `process-tree`, which makes the child the leader of a new
+process group at the instant it is created — before any program of its own can fork. Two consequences
+hold the design together:
+
+- the group id equals the child's pid, so the number a log line records is the number that must be
+  signalled;
+- the caller gets no handle to the raw process, only to the group. Stopping one process of a tree is
+  not offered, because it does not work: the grandchildren stay behind with the machine still paying for
+  them.
+
+Anything the child forks inherits the group, so one signal empties it. That is the whole reason the
+adapter exists.
+
+## A turn
+
+```
+ask → lease/lock → spawn (own group, planned env) → frames upstream → end of stream → one record
+```
+
+The sidecar writes newline-terminated JSON objects; the desktop reads them and folds them into the
+transcript it renders. One frame is one object, `v` is the first key, and a reader that does not speak
+that version refuses the line before it looks at the payload — a stream that continues past an
+unparseable frame is out of sync with its writer, which is worse than stopping.
+
+The turn ends three ways: it finishes, it hits a ceiling it was given, or somebody stops it. All three
+leave a row in the store, and an absent cost figure stays absent rather than becoming a zero.
+
+## Stopping
+
+Stopping is a ladder, and the caller supplies how long to wait between rungs — no crate in this repo
+carries a default duration for it, because a grace period tuned for one backend is wrong for the next.
+
+| Rung | Signal | Outcome if it works |
+|---|---|---|
+| already gone | none | `Exited` with the code the child left |
+| ask | `SIGTERM` to the group | `Terminated` |
+| do not ask | `SIGKILL` to the group | `Killed` |
+| neither answered | — | `Unconfirmed`, stated as such |
+
+`SIGKILL` cannot be refused, so a child that survives it is a fact about the machine, not about the
+signal, and the ladder reports `Unconfirmed` rather than claiming a stop it did not observe. A signal to
+a group that is already empty is not an error worth reporting either: the caller is racing its own
+child's exit, which is a normal result of asking something to stop.
+
+The desktop's stop chord drives this ladder. What the chord is, and where it is bound, is the chord table
+in `docs/SPEC.md` §8 — an open owner decision; the mechanism underneath it is the one above, and it is
+what the tests in `supervisor/src/child.rs` exercise.
+
+## When the sidecar itself dies
+
+The locks go with it: `flock` lives on the open file description and the kernel closes those on process
+death. Nothing reads a lock file to decide whether a sidecar is alive, and nothing has to remember to
+clean one up.
+
+The children do not go with it. A group makes a child stoppable; it does not make it self-cleaning. If
+the sidecar is killed without running the ladder, its children keep running in a group nobody signals, and
+the only handle left is the group id — the same number as the child's pid. Nothing walks those groups
+automatically yet; the recovery that does is the lease sweep, and it lands with the row owning the lease.
+
+## The law that keeps this Linux-only
+
+`process-tree` and `supervisor` are the crates most likely to attract a `#[cfg]` for another platform,
+because they are where syscalls live. Law #1 reads the compiler's own conditionals in the closed tree
+list and refuses any branch on a target this repository does not build for — in either direction, so
+`#[cfg(not(unix))]` is as much a finding as `#[cfg(target_os = "windows")]`, and a new Rust tree that is
+not in the list is a finding too, since an unscanned tree is exactly where a branch would hide.
+
+Naming another system in prose, in a string, or in a comment is not a platform branch: only what the
+compiler evaluates gates a build. The other half of law #1 — the `OS_ALLOWED` table, which counts each
+place a platform adapter is written down instead of avoided — lands with T022.
+
+## What exists now
+
+| Present | Not yet |
+|---|---|
+| group spawn, group signal, liveness that reads past a zombie | a second platform, by law |
+| instance and workspace locks | the per-file lease and its sweep (T013) |
+| environment resolution and `env_clear` | the sidecar loop that supplies the allowlist at runtime (T011) |
+| the stop ladder and its four outcomes | the Tauri command and chord that call it (T032, T033) |
+| the frame and record shapes, pinned by golden bytes | the store those records land in (T014) |
+| law #1's `#[cfg]` half | law #1's `OS_ALLOWED` half (T022) |

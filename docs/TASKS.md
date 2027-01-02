@@ -9,7 +9,7 @@
 | T007 | law #13: handoff is a declared wire type | DONE | PR #7 |
 | T008 | law #10 manifest floors measured from root lockfile | DONE | PR #8 |
 | T009 | Session-record schema declared before first backend; open docs/status.md | DOING | PR #9 |
-| T010 | process-tree + supervisor: group kill, instance/workspace locks, env allowlist, law #1 cfg half, docs/how-it-runs.md | TODO |  |
+| T010 | process-tree + supervisor: group kill, instance/workspace locks, env allowlist, law #1 cfg half, docs/how-it-runs.md | DOING | PR #11 |
 | T011 | ACP client drives one backend + sidecar binary + serve + minimal REPL | TODO |  |
 | T012 | Handoff card on REPL + batch approve at plan/DAG level | TODO |  |
 | T013 | Single-writer lease gate + per work-unit cap | TODO |  |

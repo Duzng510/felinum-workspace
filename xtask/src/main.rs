@@ -7,6 +7,7 @@ mod laws;
 mod licences;
 mod msrv;
 mod palette;
+mod platform;
 mod registry;
 mod secrets;
 mod sha256;

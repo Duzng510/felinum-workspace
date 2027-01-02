@@ -3,11 +3,14 @@
 > About: Linux-only orchestrator for external coding-agent CLIs — it keeps the plan, issues single-writer
 > leases, forces every handoff through a decision, and lets external agent CLIs do the real work.
 
-A Rust monorepo (sidecar + workspace crates) with a Tauri 2 + React 19 desktop app. Status: **wire and shell**
-— governance, the gate and CI are in place; the `protocol` crate holds the NDJSON wire (events, framing,
-golden-byte fixtures, handoff objects) and declares what one run block leaves behind (`SessionRecord`, whose
-store schema is written down in [docs/status.md](docs/status.md)); `desktop/` renders the interface against
-mock data. There is no runnable sidecar and no live backend connection yet. The roadmap lives in
+A Rust monorepo (sidecar + workspace crates) with a Tauri 2 + React 19 desktop app. Status: **wire, shell
+and the machine lane** — governance, the gate and CI are in place; the `protocol` crate holds the NDJSON wire
+(events, framing, golden-byte fixtures, handoff objects) and declares what one run block leaves behind
+(`SessionRecord`, whose store schema is written down in [docs/status.md](docs/status.md)); `process-tree` and
+`supervisor` decide how a child is started and stopped — its own process group, an environment it was given
+rather than inherited, one sidecar per user and one per workspace, and the sequence is written up in
+[docs/how-it-runs.md](docs/how-it-runs.md); `desktop/` renders the interface against mock data. There is no
+runnable sidecar and no live backend connection yet. The roadmap lives in
 [docs/TASKS.md](docs/TASKS.md) and the full spec in [docs/SPEC.md](docs/SPEC.md).
 
 ## Promises
@@ -15,7 +18,7 @@ mock data. There is no runnable sidecar and no live backend connection yet. The 
 | Promise | Scope | Meaning |
 |---|---|---|
 | No handoff without a decision | whole product | `HandoffCard` is a wire type, not prompt text — the gate decodes every committed handoff frame through that type and refuses a card that turns up inside prompt text. Approvals are grouped at plan/DAG level. |
-| Secrets do not cross the bridge unless allowed | whole product | Children get an env allowlist, not the parent's env. Does not claim to block an external CLI from reading files on its own. |
+| Secrets do not cross the bridge unless allowed | whole product | Children get an env allowlist, not the parent's env — `supervisor` clears the environment and re-applies the resolved names, and `FELINUM_*` never crosses in either direction. Does not claim to block an external CLI from reading files on its own. |
 | Every path stays inside the workspace | native lane only | Symlinks resolved, jailed to root. External-lane cards state `jail: non-enforced`. |
 | Remote egress is fail-closed | native lane only | Resolve-once DNS policy. External-lane cards state `egress: provider-managed`. |
 
@@ -58,9 +61,12 @@ npm --prefix desktop run dev
 
 ## Configuration
 
-No runtime configuration exists yet. The env contract that arrives with its crates is documented in
-`docs/SPEC.md` §2 and §5 (`FELINUM_SKILLS_DIR`, `FELINUM_MCP_MANIFEST`, `FELINUM_AGENT_BIN`). Do not commit
-secrets or machine paths; the gate scans tracked files (L17).
+No sidecar runs yet, so there is nothing to configure. Two variables already carry meaning:
+`XDG_STATE_HOME`, falling back to `HOME`, locate the state directory the instance and workspace locks live
+in (`docs/how-it-runs.md`), and no `FELINUM_*` name ever reaches a child process — the environment a child
+starts with is cleared and rebuilt from an allowlist of names. The rest of the env contract arrives with its
+crates and is documented in `docs/SPEC.md` §2 and §5 (`FELINUM_SKILLS_DIR`, `FELINUM_MCP_MANIFEST`,
+`FELINUM_AGENT_BIN`). Do not commit secrets or machine paths; the gate scans tracked files (L17).
 
 ## Check command
 
