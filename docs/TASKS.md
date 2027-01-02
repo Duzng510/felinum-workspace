@@ -11,7 +11,7 @@
 | T009 | Session-record schema declared before first backend; open docs/status.md | DONE | PR #9 |
 | T010 | process-tree + supervisor: group kill, instance/workspace locks, env allowlist, law #1 cfg half, docs/how-it-runs.md | DONE | PR #11 |
 | T011 | ACP client drives one backend + sidecar binary + serve + minimal REPL | DONE | PR #12 |
-| T012 | Handoff card on REPL + batch approve at plan/DAG level | TODO |  |
+| T012 | Handoff card on REPL + batch approve at plan/DAG level | DOING | PR #13 |
 | T013 | Single-writer lease gate + per work-unit cap | TODO |  |
 | T014 | Wire capture + XDG session store (SQLite FTS) + law #7 + ledger writer + wire-corpus (M1) | TODO |  |
 | T015 | Egress test table covering every address family, red before transport | TODO |  |

@@ -4,10 +4,12 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use protocol::Outcome;
+use protocol::{HandoffCard, TeamPlanDag};
 use runtime::acp::{Decision, PermissionOption};
 use runtime::backend;
 use runtime::repl;
 use runtime::serve::{self, Live};
+use runtime::team::{Ledger, read_plan};
 use serde_json::Value;
 use supervisor::{Lock, Stopped};
 
@@ -19,17 +21,19 @@ usage:
 options:
   --backend <name>    which driver to start (default: opencode)
   --program <path>    run the driver from this file instead of searching PATH
+  --plan <file>       ask about the handoff plan in this NDJSON file, run the cards it approves
   --serve             read prompts as lines on stdin, write frames to stdout
   -h, --help          show this text
 
 Without --serve the session runs in a terminal: one prompt per line, /quit to leave.
-With --serve nobody is there to be asked, so a permission request is declined."#;
+With --serve nobody is there to be asked, so a permission request is declined and a plan is refused."#;
 
 /// What the operator asked the sidecar to do.
 #[derive(Debug, PartialEq, Eq)]
 struct Options {
     driver: String,
     program: Option<PathBuf>,
+    plan: Option<PathBuf>,
     dir: Option<PathBuf>,
     serve: bool,
 }
@@ -49,6 +53,7 @@ fn parse<I: IntoIterator<Item = OsString>>(argv: I) -> Result<Request, String> {
     let mut options = Options {
         driver: "opencode".to_string(),
         program: None,
+        plan: None,
         dir: None,
         serve: false,
     };
@@ -71,6 +76,14 @@ fn parse<I: IntoIterator<Item = OsString>>(argv: I) -> Result<Request, String> {
                 return Err("--program needs a path".to_string());
             };
             options.program = Some(PathBuf::from(path));
+        } else if flag == "--plan" {
+            let Some(path) = argv.next() else {
+                return Err("--plan needs a plan file".to_string());
+            };
+            if options.plan.is_some() {
+                return Err("one --plan per session, given twice".to_string());
+            }
+            options.plan = Some(PathBuf::from(path));
         } else if flag.starts_with("--") {
             return Err(format!("unknown option {flag}"));
         } else if options.dir.is_some() {
@@ -108,6 +121,9 @@ fn main() -> ExitCode {
 }
 
 fn session(options: &Options) -> Result<Outcome, String> {
+    if let Some(reason) = needs_a_reader(options) {
+        return Err(reason);
+    }
     let mut cwd = match &options.dir {
         Some(dir) => dir.clone(),
         None => std::env::current_dir().map_err(|error| error.to_string())?,
@@ -117,6 +133,12 @@ fn session(options: &Options) -> Result<Outcome, String> {
             .map_err(|error| error.to_string())?
             .join(cwd);
     }
+    // The plan is read while the tree is still untouched: a file that does not read back must not leave a
+    // driver running behind a session nobody was asked to approve.
+    let handed = match &options.plan {
+        Some(path) => Some(load_plan(path)?),
+        None => None,
+    };
     let backend = backend::resolve(&options.driver, options.program.as_deref())
         .map_err(|error| error.to_string())?;
     let _locks = hold(&cwd)?;
@@ -153,21 +175,36 @@ fn session(options: &Options) -> Result<Outcome, String> {
         )
         .map_err(|error| error.to_string())?;
         output.flush().map_err(|error| error.to_string())?;
+        let granted: Vec<String> = live.env_names().map(str::to_string).collect();
         let mut input = BufReader::new(io::stdin());
-        repl::run(
-            &mut input,
-            &mut output,
-            &mut |text, emit| match live.run_turn(text, emit, &mut ask_person) {
-                Ok(outcome) => {
-                    last = outcome;
-                    Ok(outcome)
-                }
-                Err(error) => {
-                    last = Outcome::Failed;
-                    Err(error.to_string())
-                }
-            },
-        )
+        let mut turn = |text: &str, emit: runtime::Emit<'_>| match live.run_turn(
+            text,
+            emit,
+            &mut ask_person,
+        ) {
+            Ok(outcome) => {
+                last = outcome;
+                Ok(outcome)
+            }
+            Err(error) => {
+                last = Outcome::Failed;
+                Err(error.to_string())
+            }
+        };
+        match handed {
+            Some((plan, cards)) => {
+                let mut ledger = Ledger::new(&plan, &granted);
+                repl::run_plan(
+                    &mut input,
+                    &mut output,
+                    &plan,
+                    &cards,
+                    &mut ledger,
+                    &mut turn,
+                )
+            }
+            None => repl::run(&mut input, &mut output, &mut turn),
+        }
     };
     let stopped = live.close();
     ran.map_err(|error: io::Error| error.to_string())?;
@@ -175,6 +212,21 @@ fn session(options: &Options) -> Result<Outcome, String> {
         Stopped::Unconfirmed { message } => Err(message),
         _ => Ok(last),
     }
+}
+
+/// A plan is run by asking somebody, so a served stream — which has nobody on the other end — is refused at
+/// startup rather than declining every handoff in the file without saying so.
+fn needs_a_reader(options: &Options) -> Option<String> {
+    (options.serve && options.plan.is_some())
+        .then(|| "--plan needs a person to answer; --serve has nobody to ask".to_string())
+}
+
+/// The plan file, decoded through the same type the gate reads committed frames with. An unreadable path and
+/// an unreadable frame are the same refusal: nothing was asked, nothing runs.
+fn load_plan(path: &Path) -> Result<(TeamPlanDag, Vec<HandoffCard>), String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("{} is not readable: {error}", path.display()))?;
+    read_plan(&text, &path.display().to_string())
 }
 
 /// One workspace, one sidecar. A second session against the same tree would race the first one's writes, and
@@ -225,6 +277,7 @@ mod tests {
             Options {
                 driver: "opencode".to_string(),
                 program: None,
+                plan: None,
                 dir: None,
                 serve: false,
             }
@@ -243,6 +296,10 @@ mod tests {
             USAGE.contains("--backend <name>"),
             "the help text does not list the driver switch"
         );
+        assert!(
+            USAGE.contains("--plan <file>") && USAGE.contains("a plan is refused"),
+            "the help text does not say what --plan does: {USAGE}"
+        );
     }
 
     #[test]
@@ -251,11 +308,25 @@ mod tests {
             vec!["felinum-sidecar", "--serve2"],
             vec!["felinum-sidecar", "--backend"],
             vec!["felinum-sidecar", "--backend", "  "],
+            vec!["felinum-sidecar", "--plan"],
+            vec![
+                "felinum-sidecar",
+                "--plan",
+                "one.ndjson",
+                "--plan",
+                "two.ndjson",
+            ],
             vec!["felinum-sidecar", "one", "two"],
         ] {
             let error = parse(argv(&bad)).expect_err("the option list was refused");
             assert!(!error.is_empty(), "a refusal said nothing: {bad:?}");
         }
+        assert!(
+            parse(argv(&["felinum-sidecar", "--plan"]))
+                .expect_err("a plan switch with no file was accepted")
+                .contains("--plan"),
+            "the refusal did not name the switch"
+        );
     }
 
     #[test]
@@ -267,6 +338,8 @@ mod tests {
             "OpenCode",
             "--program",
             "/somewhere/opencode",
+            "--plan",
+            "plan.ndjson",
             "repo",
         ]);
         assert_eq!(
@@ -274,9 +347,53 @@ mod tests {
             Options {
                 driver: "opencode".to_string(),
                 program: Some(PathBuf::from("/somewhere/opencode")),
+                plan: Some(PathBuf::from("plan.ndjson")),
                 dir: Some(PathBuf::from("repo")),
                 serve: true,
             }
+        );
+    }
+
+    #[test]
+    fn a_plan_handed_to_a_served_stream_is_refused_instead_of_declining_every_card() {
+        let served = Options {
+            driver: "opencode".to_string(),
+            program: None,
+            plan: Some(PathBuf::from("plan.ndjson")),
+            dir: None,
+            serve: true,
+        };
+        let reason = needs_a_reader(&served).expect("a served plan was let through");
+        assert!(reason.contains("--serve"), "{reason}");
+        for options in [
+            Options {
+                serve: false,
+                ..served
+            },
+            Options {
+                driver: "opencode".to_string(),
+                program: None,
+                plan: None,
+                dir: None,
+                serve: true,
+            },
+        ] {
+            assert_eq!(needs_a_reader(&options), None, "{options:?}");
+        }
+    }
+
+    #[test]
+    fn a_plan_that_cannot_be_read_is_refused_by_the_path_it_was_given() {
+        let error =
+            load_plan(Path::new("nowhere/plan.ndjson")).expect_err("a missing plan was accepted");
+        assert!(error.contains("nowhere/plan.ndjson"), "{error}");
+        assert!(error.contains("not readable"), "{error}");
+        let empty = Path::new("/dev/null");
+        assert!(
+            load_plan(empty)
+                .expect_err("an empty file carried a plan")
+                .contains("no team_plan"),
+            "an unreadable plan read as an empty one"
         );
     }
 

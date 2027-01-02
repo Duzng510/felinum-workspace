@@ -10,7 +10,6 @@ mod palette;
 mod platform;
 mod registry;
 mod secrets;
-mod sha256;
 mod snapshot;
 mod tstypes;
 

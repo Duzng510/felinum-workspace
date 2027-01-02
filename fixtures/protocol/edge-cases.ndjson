@@ -6,6 +6,12 @@
 {"v":1,"type":"text_delta","turn_id":"t-2","text":""}
 {"v":1,"type":"tool_call","turn_id":"t-2","call_id":"c-8","tool":"noop","args":{}}
 {"v":1,"type":"tool_result","turn_id":"t-2","call_id":"c-8","tool":"noop","status":"interrupted","summary":"user stopped"}
+{"v":1,"type":"handoff_decision","turn_id":"t-2","card_id":"card-u3","unit_id":"u3","plan_revision":"sha256:51195bab4340fc13cfeb91cb818149df1016abcc7a2a6b770750b3d007b81e24","verdict":"denied"}
+{"v":1,"type":"handoff_decision","turn_id":"t-2","card_id":"card-u4","unit_id":"u4","plan_revision":"sha256:51195bab4340fc13cfeb91cb818149df1016abcc7a2a6b770750b3d007b81e24","verdict":"blocked"}
+{"v":1,"type":"handoff_decision","turn_id":"t-2","card_id":"card-u2","unit_id":"u2","plan_revision":"sha256:51195bab4340fc13cfeb91cb818149df1016abcc7a2a6b770750b3d007b81e24","verdict":"void_revision"}
+{"v":1,"type":"handoff_decision","turn_id":"t-2","card_id":"card-u3","unit_id":"u3","plan_revision":"sha256:51195bab4340fc13cfeb91cb818149df1016abcc7a2a6b770750b3d007b81e24","verdict":"outside_scope"}
+{"v":1,"type":"handoff_decision","turn_id":null,"card_id":"card-u4","unit_id":"u4","plan_revision":"sha256:51195bab4340fc13cfeb91cb818149df1016abcc7a2a6b770750b3d007b81e24","verdict":"undecided"}
+{"v":1,"type":"handoff_decision","turn_id":"t-2","card_id":"card-u2","unit_id":"u2","plan_revision":"sha256:51195bab4340fc13cfeb91cb818149df1016abcc7a2a6b770750b3d007b81e24","verdict":"env_not_granted"}
 {"v":1,"type":"log","turn_id":"t-2","level":"error","message":"stream failed"}
 {"v":1,"type":"turn_finished","turn_id":"t-2","outcome":"cancelled","timing":{"seconds":null,"tokens":null,"credits":null}}
 {"v":1,"type":"stream_closed","outcome":"failed"}

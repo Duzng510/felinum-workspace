@@ -20,7 +20,7 @@ leaves one of these unstated, and every rejection names the field to fix:
 | `scope.write` | which files this unit may change | the path jail, the diff queue |
 | `scope.read` | what the plan was built on | a reviewer sees the context instead of guessing it |
 | `lease` | which paths are claimed, and as what | the single-writer lease gate in `runtime/src/team/` |
-| `env_allowlist` | which variables the child receives | the supervisor resolves names into values |
+| `env_allowlist` | which variables this card expected the child to carry | the approval ledger, which checks the names against the ones the child was actually spawned with — a card is never a grant |
 | `cap` | when the unit must stop | the turn engine arms the ceiling and halts at it |
 | `lane`, `jail`, `egress` | how far this side's guarantees reach | the UI, the session record, the reviewer |
 | `plan_revision` | which decision approved this | the plan, not the card |
@@ -38,6 +38,17 @@ filesystem writes or resolve its DNS, so the card itself carries `jail: non-enfo
 `egress: provider-managed`. That is not a degraded mode to be hidden: a native card carries
 `jail: enforced` and `egress: sidecar-resolved`, and a card whose flags disagree with its lane is
 refused. A consumer that only reads the flags still learns what is not being enforced.
+
+## The revision is derived, never typed
+
+`TeamPlanDag::revision` is not a field an author fills in. `digest()` hashes the plan's own bytes — its
+`plan_id` and every unit with its objective, dependencies and scope — and `validate` refuses a plan whose
+stated stamp is not that digest, naming the one to write instead (`revision_not_derived`). So a plan that
+was edited under an approval cannot present the approval as still current: the identity a nod attaches to is
+a fact about the plan's content, and one sha256 in one place (`protocol::sha256`) is what computes it.
+
+The stamp is deliberately the whole plan rather than one unit: a unit's scope and premises are its
+dependencies, so an edit anywhere can change what a nod downstream meant.
 
 ## Scope and coverage
 
@@ -60,6 +71,38 @@ the old one.
 The plan's own shape is checked too: unique unit ids, dependencies that name declared units, and no
 cycle. A cycle is reported as the set of units that can never be ordered, which includes anything
 waiting behind it.
+
+## Who answers, and what the answer covers
+
+`runtime/src/team/approve.rs` holds the one record of what a person said, and it is the only place a
+plan-level approval is interpreted — a card view, a wave runner and a lease gate that each re-decided what a
+nod meant would drift apart in the one place where drifting is a security hole. A grant attaches to a
+revision, not to a card and not to a session, so the answer retires exactly when the plan's bytes change.
+
+Every card in a batch comes back as one of seven verdicts, and each one is a different thing to do:
+
+| Verdict | When | What follows |
+|---|---|---|
+| `approved_revision` | answered yes, inside its unit's scope, asking only names the child carries | one turn, prompted from the plan's unit |
+| `denied` | the operator said no | nothing runs for that card |
+| `blocked` | a unit it waits behind was denied outright | not asked a second time |
+| `void_revision` | the plan no longer proves the stamp the answer was given against, or does not validate | nothing in the batch runs |
+| `outside_scope` | the card reaches a path its unit never declared | no run, and the nod is not read as covering it |
+| `undecided` | no answer was recorded | never reaches a driver |
+| `env_not_granted` | the card names a variable the child was not spawned with | no run |
+
+The answer is itself wire data, not a line of terminal text: `Event::HandoffDecision` carries the card, the
+unit, the revision and the verdict, and the record is written for every card in the batch before a driver is
+asked for anything — including the ones that ran nothing, since a decision nobody recorded is indistinguishable
+from a card nobody was shown.
+
+A plan reaches that record from a terminal with a person in front of it (`felinum-sidecar --plan <file>`), and
+only from one: a served stream has nobody to ask, so `--plan` with `--serve` is refused at startup rather than
+declining every card in the file without saying so.
+
+What an answer does *not* yet buy is the rest of the pipeline: acquiring the lease a card claims, halting a
+turn at the ceiling it states, or running a batch as waves. Those are `T013` and `T030`, and the ledger
+is deliberately silent about them so neither row can claim an approval it was never given.
 
 ## The lease
 
@@ -89,7 +132,8 @@ set or a baseline measured, and the reference values the spec quotes are not yet
 ## What is not decided by these types
 
 Enforcement, and it is not advisory: the single-writer lease gate in `runtime/src/team/` (not a badge
-in the UI), the path jail behind `scope`, the environment scrub behind `env_allowlist`, and the turn
+in the UI), the path jail behind `scope`, the granted-name check behind `env_allowlist` — the scrub itself
+belongs to the spawn, which reads a driver's own list rather than a card — and the turn
 engine that arms `cap`. `protocol` only fixes what a handoff must say out loud, so that the first
 spawn attempt, the session record and the reviewer are all reading the same declared object.
 

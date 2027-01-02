@@ -166,7 +166,53 @@ impl TeamPlanDag {
         self.units.iter().find(|unit| unit.unit_id == unit_id)
     }
 
-    /// Does the plan hold together: named nodes, edges that point at nodes that exist, and no cycle.
+    /// The revision these bytes prove: `sha256:` plus the hex digest of `plan_id` and `units` in the
+    /// order the wire frames them. A plan-level approval only says something if the plan it approves can
+    /// be recognised again afterwards, so the owner stamps this digest instead of typing a label.
+    pub fn digest(&self) -> String {
+        let body = serde_json::json!({
+            "plan_id": self.plan_id,
+            "units": &self.units,
+        });
+        format!(
+            "sha256:{}",
+            crate::sha256::sha256_hex(body.to_string().as_bytes())
+        )
+    }
+
+    /// The units in the order they may run: each one after everything it waits for, ties broken by
+    /// `unit_id` so two builds of one plan offer the owner the same batch. A cycle has no order, and the
+    /// units caught in it are named.
+    pub fn order(&self) -> Result<Vec<String>, HandoffError> {
+        let mut settled: Vec<String> = Vec::with_capacity(self.units.len());
+        let mut remaining: Vec<&PlanUnit> = self.units.iter().collect();
+        while !remaining.is_empty() {
+            let mut ready: Vec<&PlanUnit> = remaining
+                .iter()
+                .copied()
+                .filter(|unit| {
+                    unit.depends_on
+                        .iter()
+                        .all(|dep| settled.iter().any(|done| done == dep))
+                })
+                .collect();
+            if ready.is_empty() {
+                let mut stuck: Vec<String> =
+                    remaining.iter().map(|unit| unit.unit_id.clone()).collect();
+                stuck.sort();
+                return Err(HandoffError::DependencyCycle { unit_ids: stuck });
+            }
+            ready.sort_by(|a, b| a.unit_id.cmp(&b.unit_id));
+            for unit in ready {
+                settled.push(unit.unit_id.clone());
+            }
+            remaining.retain(|unit| !settled.contains(&unit.unit_id));
+        }
+        Ok(settled)
+    }
+
+    /// Does the plan hold together: named nodes, edges that point at nodes that exist, no cycle, and a
+    /// revision the plan's own bytes prove.
     pub fn validate(&self) -> Result<(), HandoffError> {
         if self.plan_id.is_empty() {
             return Err(HandoffError::EmptyField("plan_id"));
@@ -205,8 +251,15 @@ impl TeamPlanDag {
                 check_relative_path(path)?;
             }
         }
-        if let Some(unit_ids) = self.cycle() {
-            return Err(HandoffError::DependencyCycle { unit_ids });
+        self.order()?;
+        // Last, because a plan with a broken edge has no digest worth comparing yet: the reviewer fixes
+        // the graph first and the stamp second.
+        let digest = self.digest();
+        if self.revision != digest {
+            return Err(HandoffError::RevisionNotDerived {
+                stated: self.revision.clone(),
+                digest,
+            });
         }
         Ok(())
     }
@@ -242,35 +295,6 @@ impl TeamPlanDag {
                 paths: outside,
             })
         }
-    }
-
-    /// The node ids left over once every unit whose dependencies have all run is set aside. A cycle
-    /// is the only reason anything is left over.
-    fn cycle(&self) -> Option<Vec<String>> {
-        let mut settled: Vec<&str> = Vec::new();
-        let mut remaining: Vec<&PlanUnit> = self.units.iter().collect();
-        loop {
-            let ready: Vec<&str> = remaining
-                .iter()
-                .filter(|unit| {
-                    unit.depends_on
-                        .iter()
-                        .all(|dep| settled.iter().any(|done| done == dep))
-                })
-                .map(|unit| unit.unit_id.as_str())
-                .collect();
-            if ready.is_empty() {
-                break;
-            }
-            settled.extend(ready);
-            remaining.retain(|unit| !settled.contains(&unit.unit_id.as_str()));
-        }
-        if remaining.is_empty() {
-            return None;
-        }
-        let mut stuck: Vec<String> = remaining.iter().map(|unit| unit.unit_id.clone()).collect();
-        stuck.sort();
-        Some(stuck)
     }
 }
 
@@ -466,6 +490,48 @@ impl fmt::Display for Egress {
     }
 }
 
+/// How a handoff card was answered. One name carries the whole reason, so the answer a stream records is
+/// the answer that was given and nothing has to be reconstructed from prose around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// The operator approved the revision this card cites, and `covers` places the card inside it.
+    ApprovedRevision,
+    /// The operator answered no.
+    Denied,
+    /// A unit earlier in the plan's order was denied, so this one never reached a driver.
+    Blocked,
+    /// The plan no longer states the revision that was approved, or it does not validate: the batch is
+    /// void and the owner is asked again.
+    VoidRevision,
+    /// The card reaches past its unit's scope. A narrower card is normal, a wider one re-plans.
+    OutsideScope,
+    /// Nothing was recorded for this card. No card dispatches in this state.
+    Undecided,
+    /// The card asks for an environment variable the session's driver never received.
+    EnvNotGranted,
+}
+
+impl Verdict {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ApprovedRevision => "approved_revision",
+            Self::Denied => "denied",
+            Self::Blocked => "blocked",
+            Self::VoidRevision => "void_revision",
+            Self::OutsideScope => "outside_scope",
+            Self::Undecided => "undecided",
+            Self::EnvNotGranted => "env_not_granted",
+        }
+    }
+}
+
+impl fmt::Display for Verdict {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Why a handoff does not go on the wire. Each arm points at a field the owner has to fix.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HandoffError {
@@ -511,6 +577,10 @@ pub enum HandoffError {
     },
     DependencyCycle {
         unit_ids: Vec<String>,
+    },
+    RevisionNotDerived {
+        stated: String,
+        digest: String,
     },
     UnknownUnit {
         unit_id: String,
@@ -598,6 +668,10 @@ impl fmt::Display for HandoffError {
                 "units {} depend on each other in a cycle: no order runs them",
                 unit_ids.join(", ")
             ),
+            Self::RevisionNotDerived { stated, digest } => write!(
+                f,
+                "`{stated}` is not this plan's own digest: stamp the revision as {digest}"
+            ),
             Self::UnknownUnit { unit_id } => {
                 write!(
                     f,
@@ -634,10 +708,20 @@ mod tests {
         }
     }
 
+    fn unit(unit_id: &str, depends_on: &[&str]) -> PlanUnit {
+        let path = format!("docs/{unit_id}.md");
+        PlanUnit {
+            unit_id: unit_id.to_string(),
+            objective: format!("unit {unit_id}"),
+            depends_on: depends_on.iter().map(|id| (*id).to_string()).collect(),
+            scope: scope(&[path.as_str()], &[]),
+        }
+    }
+
     fn sample_plan() -> TeamPlanDag {
-        TeamPlanDag {
+        let mut plan = TeamPlanDag {
             plan_id: "p-1".to_string(),
-            revision: "sha256:9f2c".to_string(),
+            revision: String::new(),
             units: vec![
                 PlanUnit {
                     unit_id: "u-1".to_string(),
@@ -655,7 +739,9 @@ mod tests {
                     scope: scope(&["docs/orchestration.md"], &[]),
                 },
             ],
-        }
+        };
+        plan.revision = plan.digest();
+        plan
     }
 
     /// A card that satisfies every rule, so each test can break exactly one.
@@ -663,7 +749,7 @@ mod tests {
         HandoffCard {
             card_id: "c-1".to_string(),
             unit_id: "u-1".to_string(),
-            plan_revision: "sha256:9f2c".to_string(),
+            plan_revision: sample_plan().revision,
             backend: "acp:opencode".to_string(),
             lane: Lane::External,
             jail: Jail::NonEnforced,
@@ -984,6 +1070,137 @@ mod tests {
     }
 
     #[test]
+    fn a_plan_that_states_a_revision_it_cannot_prove_is_refused() {
+        let digest = sample_plan().revision;
+        let mut plan = sample_plan();
+        plan.revision = "sha256:0000".to_string();
+        assert_eq!(
+            plan.validate(),
+            Err(HandoffError::RevisionNotDerived {
+                stated: "sha256:0000".to_string(),
+                digest: digest.clone(),
+            }),
+            "a typed revision must say what would have proved it"
+        );
+
+        // The reason the stamp is enforced: a re-worded objective is a different plan, so an approval
+        // written against the old bytes cannot be read onto the new ones by anybody.
+        let mut widened = sample_plan();
+        widened.units[1].objective = "viết tài liệu điều phối + sửa gate".to_string();
+        assert_eq!(
+            widened.validate(),
+            Err(HandoffError::RevisionNotDerived {
+                stated: digest,
+                digest: widened.digest(),
+            })
+        );
+        assert_ne!(widened.digest(), sample_plan().revision);
+    }
+
+    #[test]
+    fn the_digest_moves_with_every_field_the_owner_reads() {
+        let base = sample_plan().digest();
+        let mut by_plan_id = sample_plan();
+        by_plan_id.plan_id = "p-2".to_string();
+        let mut by_unit_id = sample_plan();
+        by_unit_id.units[0].unit_id = "u-7".to_string();
+        let mut by_objective = sample_plan();
+        by_objective.units[0].objective = "khác".to_string();
+        let mut by_edge = sample_plan();
+        by_edge.units[1].depends_on = vec![];
+        let mut by_scope = sample_plan();
+        by_scope.units[1]
+            .scope
+            .read
+            .push("docs/status.md".to_string());
+        let mut by_write_set = sample_plan();
+        by_write_set.units[1].scope.write = vec!["docs/how-it-runs.md".to_string()];
+        // The digest is over the frame's bytes, and the frame lists units in the order they were written.
+        let mut by_declaration = sample_plan();
+        by_declaration.units.reverse();
+
+        let digests = [
+            by_plan_id.digest(),
+            by_unit_id.digest(),
+            by_objective.digest(),
+            by_edge.digest(),
+            by_scope.digest(),
+            by_write_set.digest(),
+            by_declaration.digest(),
+        ];
+        for (field, digest) in [
+            "plan_id",
+            "unit_id",
+            "objective",
+            "depends_on",
+            "scope.read",
+            "scope.write",
+            "unit order",
+        ]
+        .iter()
+        .zip(digests.iter())
+        {
+            assert_ne!(digest, &base, "{field} is missing from the digest");
+        }
+        assert_eq!(
+            digests
+                .iter()
+                .collect::<std::collections::HashSet<&String>>()
+                .len(),
+            digests.len(),
+            "two fields digested to the same revision, so one is being skipped"
+        );
+
+        let mut unstamped = sample_plan();
+        unstamped.revision = "sha256:deadbeef".to_string();
+        assert_eq!(unstamped.digest(), base, "the revision stamps itself");
+    }
+
+    #[test]
+    fn the_units_run_in_dependency_order_not_declaration_order() {
+        let mut plan = sample_plan();
+        plan.units.reverse();
+        assert_eq!(
+            plan.order(),
+            Ok(vec!["u-1".to_string(), "u-2".to_string()]),
+            "a unit written before the one it waits for still runs second"
+        );
+    }
+
+    #[test]
+    fn a_chain_and_its_ties_settle_one_wave_at_a_time() {
+        let mut plan = sample_plan();
+        plan.units = vec![
+            unit("d", &[]),
+            unit("c", &["b"]),
+            unit("b", &["a"]),
+            unit("a", &[]),
+        ];
+        assert_eq!(
+            plan.order(),
+            Ok(vec![
+                "a".to_string(),
+                "d".to_string(),
+                "b".to_string(),
+                "c".to_string()
+            ]),
+            "the first wave is ordered by unit_id, and nothing runs before its own wave"
+        );
+    }
+
+    #[test]
+    fn a_cycle_names_every_unit_no_order_can_run() {
+        let mut plan = sample_plan();
+        plan.units[0].depends_on = vec!["u-2".to_string()];
+        assert_eq!(
+            plan.order(),
+            Err(HandoffError::DependencyCycle {
+                unit_ids: vec!["u-1".to_string(), "u-2".to_string()],
+            })
+        );
+    }
+
+    #[test]
     fn coverage_is_the_revision_the_owner_approved() {
         let mut card = sample_card();
         card.unit_id = "u-7".to_string();
@@ -1001,7 +1218,7 @@ mod tests {
             Err(HandoffError::RevisionMismatch {
                 unit_id: "u-1".to_string(),
                 card_revision: "sha256:0000".to_string(),
-                plan_revision: "sha256:9f2c".to_string(),
+                plan_revision: sample_plan().revision,
             })
         );
 
@@ -1060,6 +1277,27 @@ mod tests {
             "provider-managed",
             "the external lane flag drifted from the wording a card must carry"
         );
+        let verdicts = [
+            (Verdict::ApprovedRevision, "approved_revision"),
+            (Verdict::Denied, "denied"),
+            (Verdict::Blocked, "blocked"),
+            (Verdict::VoidRevision, "void_revision"),
+            (Verdict::OutsideScope, "outside_scope"),
+            (Verdict::Undecided, "undecided"),
+            (Verdict::EnvNotGranted, "env_not_granted"),
+        ];
+        for (verdict, spelling) in verdicts {
+            assert_eq!(
+                serde_json::to_string(&verdict).expect("verdict serializes"),
+                format!("\"{spelling}\""),
+                "a consumer prints a verdict the wire does not carry"
+            );
+            assert_eq!(verdict.to_string(), spelling);
+        }
+        assert!(
+            serde_json::from_str::<Verdict>("\"asked_later\"").is_err(),
+            "an unrecorded verdict must be refused, not defaulted to"
+        );
     }
 
     #[test]
@@ -1073,6 +1311,7 @@ mod tests {
 
         let mut plan = sample_plan();
         plan.units[1].depends_on = vec!["u-1".to_string(), "u-1".to_string()];
+        plan.revision = plan.digest();
         assert_eq!(plan.validate(), Ok(()));
     }
 }

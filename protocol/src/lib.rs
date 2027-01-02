@@ -15,12 +15,13 @@ pub mod golden;
 pub mod handoff;
 pub mod ndjson;
 pub mod record;
+pub mod sha256;
 
 pub use event::{Event, Frame, LogLevel, Outcome, SCHEMA_VERSION, ToolStatus};
 pub use golden::{EDGE_CASES, HAPPY_PATH};
 pub use handoff::{
     CostCap, Egress, HandoffCard, HandoffError, HandoffObject, Jail, Lane, Lease, LeaseMode,
-    PlanUnit, Scope, TeamPlanDag,
+    PlanUnit, Scope, TeamPlanDag, Verdict,
 };
 pub use ndjson::{
     DecodeError, Decoder, EncodeError, decode_all, decode_frame, encode_frame, encode_line,

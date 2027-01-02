@@ -45,7 +45,9 @@ human opening the directory can guess what holds it.
 A child never inherits the environment it was launched into. `EnvPlan` resolves a list of **names**
 against the parent's actual environment and hands the child exactly those, after `env_clear()`:
 
-- names come from the handoff card, and a card carries names only — never values (`docs/orchestration.md`);
+- the list a driver is spawned from is the driver's own (`serve::CHILD_ENV`), resolved once when the session
+  opens; a handoff card carries names only — never values — and is *checked* against that resolved list
+  rather than adding to it (`docs/orchestration.md`);
 - every name starting with `FELINUM_` is dropped on both sides, so the product's own settings cannot
   reach a backend that would then read them back as its own;
 - a name the parent does not carry is dropped rather than invented, so a typo in an allowlist produces a
@@ -74,6 +76,25 @@ hold the design together:
 
 Anything the child forks inherits the group, so one signal empties it. That is the whole reason the
 adapter exists.
+
+## Before a turn: what was approved
+
+A handoff reaches a driver through an answer, not through a file that happened to exist. The sidecar reads
+the plan and its cards off NDJSON (`--plan <file>`), decodes every line through the same type law #13 checks
+committed frames with, and refuses the file — before taking a lock or starting a driver — if a frame does not
+read back, if a second plan appears in it, if a card states something the wire refuses (an absolute path, no
+ceiling, a lease outside its scope), or if the plan cannot prove its own revision.
+
+Then one question covers the batch: the plan's id, how many units it holds, the revision its own bytes prove,
+and one row per card. `1` answers for the whole revision, `2` asks card by card in the order the units run,
+and anything else — including an input that ends — is a refusal. The answer is recorded on the stream as a
+`handoff_decision` frame for every card, the ones that ran and the ones that did not, and only then is a driver
+prompted, once per cleared card, with the text the *plan* states for that unit.
+
+Two consequences are worth holding onto. A nod attaches to a revision, so editing the plan retires the answer
+given for it rather than inheriting it; and the turn text comes from the plan, so a card cannot widen a run by
+what it claims about itself. What this step does not do is acquire the lease a card claims or halt a turn at
+the ceiling it states — `T013` owns both — and `docs/status.md` §3 lists the limits the approval does enforce.
 
 ## A turn
 
@@ -165,7 +186,7 @@ place a platform adapter is written down instead of avoided — lands with T022.
 |---|---|
 | group spawn, group signal, liveness that reads past a zombie | a second platform, by law |
 | instance and workspace locks | the per-file lease and its sweep (T013) |
-| environment resolution and `env_clear` | the handoff card that supplies an allowlist per unit (T012) |
+| environment resolution and `env_clear` | an environment a card can widen — a card's allowlist is checked against the granted names, never spawned from (the check landed with T012) |
 | the stop ladder and its four outcomes | the Tauri command and chord that call it (T032, T033) |
 | the frame and record shapes, pinned by golden bytes | the store those records land in (T014) |
 | the ACP client, one framed session, the REPL, and the `felinum-sidecar` binary | a second backend — one page and one PR per CLI (T026) |
