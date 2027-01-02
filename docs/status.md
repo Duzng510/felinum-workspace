@@ -45,8 +45,33 @@ struct would be bytes promising a discriminator nothing reads. Field order is de
 `timing.tokens = 0` means the backend reported zero; `NULL` means it reported nothing. A whole
 all-`NULL` timing is a turn that said nothing about cost, which is the normal shape of a cancelled run.
 `unit_id IS NULL` means no plan node stood behind the turn — not a turn whose plan was forgotten. The
-same rule holds in the UI mirror: `timingLine` in `desktop/src/adapter/fold.ts` renders an unmeasured
-turn as an empty string rather than a row of zeroes.
+same rule holds in the UI mirror: `timingLine` in `desktop/src/adapter/fold.ts` compares each arm to
+`null` and to nothing else, so an unmeasured turn renders as an empty string, a partly measured one renders
+only the arms that came back, and a measured zero renders as `0s` rather than a blank. `Number(null)` and
+a falsy test are both absent from that function for the same reason a `NULL` and a `0` are absent from
+each other in the store.
+
+### Presence, and the one key a typo can hide
+
+Nothing in `protocol/src/record.rs` carries `#[serde(default)]`, so serde's own rules are the whole
+contract, and they differ by whether a field can legitimately have no answer:
+
+| Shape | Written wrong | Read as |
+|---|---|---|
+| a field that always carries an answer (`turn_id`, `outcome`, `timing`, …) | key missing or renamed | refused: `missing field \`turn_id\`` |
+| a field that may have no answer (`unit_id`, `lease`) | key absent, or `null` | the same value — absence and `null` agree |
+| a key inside `timing` | renamed | refused: `timing` is a nested value and carries `deny_unknown_fields` |
+| a key of the record itself | extra, or renamed from an optional field | **ignored** |
+
+The last row is a limit, not a decision. `Frame<T>` puts its payload behind `#[serde(flatten)]`, and a
+flattened struct cannot enforce `deny_unknown_fields`: the outer map's leftovers are handed to it as
+known keys. So a writer that misspells `unit_id` is read as a solo turn, and `validate` cannot see it,
+because absence is a legal answer and the store column is nullable for exactly that reason.
+
+What stands in place of a check: one writer, in this repo, that emits every key (no
+`skip_serializing_if`), with `fixtures/protocol/*.ndjson` pinning those bytes so a spelling change has
+to cross a golden diff a human reviews. The hole opens for a frame from anywhere else, which is why the
+strict key list is named here and lands with the row that accepts a foreign frame.
 
 ### Home
 
@@ -108,20 +133,27 @@ CREATE TRIGGER record_au AFTER UPDATE ON record BEGIN
 END;
 ```
 
-Two boundaries the DDL states rather than assumes:
+Three boundaries the DDL states rather than assumes:
 
 - `created_at` is store-only. `protocol` declares no clock, so a wire field carrying a timestamp would
   be a second source of ordering truth, owned by whoever serialized the frame. The writer stamps
   arrival; history sorts on that column, not on `record_id`.
 - `unit_id` is a bare id. Which handoff card granted the claim is a join through the plan, and a copy
   of that answer here would be free to drift from the card that produced it.
+- `validate` is a write gate, not a read filter. It judges a frame on its way into the store; it does
+  not re-judge rows that are already on disk, so a later tightening of the rules cannot make yesterday's
+  history unreadable. A reader that wants the newer law applies it itself, and says so.
 
 `tokenize='unicode61'` splits on separators and keeps diacritics, which is what Vietnamese bodies need
 to stay searchable as written. Accent-insensitive recall and synonym ranking are **not** decided here;
 they are store-row questions with a measured query in front of them.
 
-**Retention: undecided — pending owner.** No row count, age or byte budget is stated until the owner
-sets one, and the store ships with every row kept until then. Nothing may silently prune a turn.
+**Retention — owner decision, 2027-01-02.** Every row is kept indefinitely; pruning is a manual act,
+never a side effect of a write. No byte budget and no age limit is stated while the store has no measured
+size on disk — either number would be invented, and the reference table says `SKIP (chưa đo)` instead.
+If a budget ever lands, it falls on the transcript tier first: `record_fts` is an index over
+`record.body` and can be rebuilt from it, so dropping the index costs search, not history, and shedding
+`body` text costs less than shedding any metadata column. Nothing may silently prune a turn.
 
 ## 2. Reference numbers
 
@@ -134,6 +166,8 @@ numbers and their flags live here, not in a code comment.
 | `520` bytes | law #11, per-entry ceiling in `TOOLS_JSON` | `SKIP (chưa đo)` — reference from another build, never measured against this catalog; headroom unmeasured |
 | `85` % of window | auto-compact trigger | `SKIP (chưa đo)` — reference from another build, no row of its own yet |
 | `130` s | fuzz wall budget | `SKIP (chưa đo)` — never run on a real workload |
+| store size, bytes per record | the retention budget the owner declined to invent | `SKIP (chưa đo)` — no database exists yet, so no row of `docs/status.md` §1 carries a cap |
+| lease TTL seconds | lease expiry and orphan recovery | `SKIP (chưa đo)` — the TTL is a floor above the longest turn, and no turn has been measured; see §6 for the mechanism that does not rely on it |
 | platform adapter test counts | per-OS spawn tests | `SKIP (chưa đo)` |
 | `250` lines | house-rules file ceiling | not enforced by any gate row; `docs/HOUSE_RULES.md` pins the edition, the check is human review |
 | `0` rows | `PANIC_DEBT` — tolerated `.unwrap()` outside `#[cfg(test)]` | measured 2027-01-02: the table is empty, so any new unwrap in a scanned tree is a finding |
@@ -160,15 +194,16 @@ Wire framing (`protocol/src/ndjson.rs`):
 
 | Arm | Message |
 |---|---|
-| `EncodeError` | `frame did not serialize: <inner>` |
-| `DecodeError::NotUtf8` | `line <n> is not valid utf-8` |
-| `DecodeError::Malformed` | `line <n> is not one json object: <message>` |
-| `DecodeError::UnsupportedSchema` | `line <n> declares schema <found>, this build speaks 1` |
-| `DecodeError::UnterminatedLine` | `stream ended with <n> byte(s) after the last newline: a frame was cut in half` |
+| `EncodeError` | `frame did not serialize: <message>` |
+| `DecodeError::NotUtf8` | `line <line> is not valid utf-8` |
+| `DecodeError::Malformed` | `line <line> is not one json object: <message>` |
+| `DecodeError::UnsupportedSchema` | `line <line> declares schema <found>, this build speaks <SCHEMA_VERSION>` — the placeholder renders as the constant, `1` on this build |
+| `DecodeError::UnterminatedLine` | `stream ended with <bytes> byte(s) after the last newline: a frame was cut in half` |
 
 Session record (`protocol/src/record.rs`). The identity fields are the record's own law; everything
 about trust is borrowed from the handoff rules, so a record can never be laxer than the card that
-produced it.
+produced it. Because the check is shared rather than copied, a rule the cards tighten applies to every
+record written after it; a row already on disk keeps the answer it gave under the law of its own day.
 
 | Arm | Message |
 |---|---|
@@ -218,19 +253,46 @@ GATE: SKIP (pre-init)                                              exit 2
 with per-check states `PASS`, `FAIL`, `SKIP (<Tnnn> chưa DONE)`, `SKIP (pre-init)`, `SKIP (chưa đo)`.
 No exit code other than `0`, `1`, `2` is allocated.
 
+What the scan lines above actually cover, stated because a green line is easy to read as more than it is:
+
+- the scan walks `git ls-files`, so it reads tracked content. A file that is not staged is not scanned;
+  the proof is the gate run on the commit that adds it, which is why the check counts files in its own
+  output line.
+- a machine-path finding needs a name after the prefix, which is what keeps law prose (`/home/...`) out of
+  the list. It also means a path spelled with a doubled separator inside a source string literal is not
+  matched today — a test fixture that writes such a path passes the scan while the decoded value holds a
+  real absolute path.
+- both limits are the raw-form boundary `AGENTS.md` already declares in its exceptions list; the byte-level
+  forms and the escaped spellings land with the row that opens the compacted and base64 forms.
+
 ## 5. Egress: the choice, recorded once
 
 SPEC leaves two shapes on the table for a name that resolves to both public and private addresses —
-block the name outright, or dial only an answer that passed policy. **Chosen: dial only an answer that
-passed policy.** One lookup, every answer checked, socket opened to the checked address; a name is
-never the thing the policy judges, because a name can answer differently on the next lookup. Blocking
-by name stays available on top of that (a deny list of hostnames is a policy input, not the invariant),
-but the invariant is the address.
+block the name outright, or dial only an answer that passed policy. **Owner ratified 2027-01-02: dial
+only an answer that passed policy.** One lookup, every answer checked, socket opened to the checked
+address; a name is never the thing the policy judges, because a name can answer differently on the next
+lookup. Blocking by name stays available on top of that (a deny list of hostnames is a policy input, not
+the invariant), but the invariant is the address.
 
-Consequences that stand with it: an owner-pinned address dials directly and prints as pinned; free-text
-`localhost` still resolves and still prints the address it resolved to; TLS SNI and the `Host` header
-keep the original hostname; loopback earns no exemption from resolve-once. Enforced by the egress
-tests when the dial path exists, declared here before it does.
+The choice is fail-closed and it stays reversible up to the row that lowers the dial path: nothing here
+opens a socket, and the enforcement is the egress test table, which lands before any transport does so it
+can be seen red first.
+
+Two consequences already stand with it: an owner-pinned address dials directly and prints as pinned, and
+free-text `localhost` still resolves and still prints the address it resolved to.
+
+What the dial row has to carry with it, written down now so it is not rediscovered mid-implementation:
+
+- an owner-pinned address dialed directly still keeps the original hostname for TLS SNI, for the HTTP
+  `Host` header, and for certificate validation — pinning the destination does not replace the name the
+  peer's certificate was issued for, and a dial that drops it either breaks TLS or quietly stops
+  checking it.
+- the resolved family is not a choice the policy gets to skip: an address that passes as IPv4 has to
+  pass, fail and print the same way as the same address as IPv6, including the v6-mapped and v4-compat
+  spellings that a naive check reads as public.
+
+Loopback earns no exemption from resolve-once. Enforced by the egress tests when the dial path exists,
+declared here before it does.
 
 ## 6. Recovery paths
 
@@ -243,8 +305,29 @@ tests when the dial path exists, declared here before it does.
 | a record fails `validate` | the row is not written; the turn stays visible in the session. A store that refused a row silently is indistinguishable from a turn that never ran |
 | a `tool_result` arrives for a call the UI never saw | rendered as a `warn` log line naming the tool, not attached to a step that did not ask for it |
 | a record is replayed | `record_id UNIQUE` makes it one row, so a retried write cannot double-count cost |
-| a lease TTL expires or the holder crashes | **undecided — pending owner.** TTL, release-on-exit and crash recovery are settled in the lease plan doc, not guessed here |
+| a lease expires or the holder crashes | **owner decision, 2027-01-02**: a wall-clock TTL alone never owns this — the sweep in the section below releases the lease and writes the release into the record, instead of deleting the row |
 | a backend binary is missing | the sidecar reports the missing lookup (`FELINUM_AGENT_BIN` or next to the executable) as an error; nothing falls back to a mock stream |
+
+### Losing a lease without trusting a clock
+
+**Owner decision, 2027-01-02.** A lease counted down in wall-clock seconds is the wrong owner on a laptop:
+suspend freezes a process without ending it, and a clock that jumps forward after a wake declares every
+live lease expired. A holder is therefore proven by facts a stale row cannot match by accident, and the
+TTL is only one of them:
+
+- the `pid` **and** that process's start time (or the holder's instance token) — a recycled pid reuses
+  the number, not the pair;
+- the machine's `boot_id` — a row written before a reboot is not a lease held now;
+- a heartbeat that proves liveness and authorises nothing by itself;
+- a sweep at startup that releases the rows whose holder fails all of the above.
+
+Recovery is an event, not an edit: the sweep records the release against the row, so the row still answers
+which work-unit ran and how it ended. A silent delete would make a killed turn and a turn that never
+started read the same, which is the one thing this store exists to distinguish.
+
+The number of TTL seconds stays unmeasured (§2) until the longest real turn is measured; when it lands it
+is a floor above that measurement, and the sweep does not depend on it. `T013` lands the mechanism with the
+single-writer gate.
 
 ## 7. Wire actions
 
@@ -263,7 +346,8 @@ a green lie.
 
 ## 8. Measured today, for reference
 
-Taken 2027-01-02 on this machine (`rustc 1.101.0`): gate `GATE: PASS (29 pass, 0 skip)`, 155 declared
-tests, 67 tracked files, 15 locked dependencies, `protocol` on its own with `serde` + `serde_json` as
-its only dependencies, `desktop` production build at 326.1 KiB for its largest asset. These are the
-numbers a later row has to move, not targets — none of them is a threshold anything enforces.
+Taken 2027-01-02 on this machine (`rustc 1.101.0`): gate `GATE: PASS (29 pass, 0 skip)`, 156 declared
+tests (53 in the `protocol` library, 14 of those on the record, 10 golden-byte), 67 tracked files, 15
+locked dependencies, `protocol` on its own with `serde` + `serde_json` as its only dependencies,
+`desktop` production build at 326.1 KiB for its largest asset. These are the numbers a later row has to
+move, not targets — none of them is a threshold anything enforces.
