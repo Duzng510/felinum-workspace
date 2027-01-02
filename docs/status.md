@@ -522,10 +522,10 @@ a green lie.
 
 ## 8. Measured today, for reference
 
-Taken 2027-01-02 on this machine (`rustc 1.101.0`): gate `GATE: PASS (30 pass, 1 skip)` — the skip is
-`law #1 platform adapters` while its row is `DOING` — 189 declared tests (53 in the `protocol` library,
-14 of those on the record, 10 golden-byte; 4 in `process-tree`, 15 in `supervisor`, 14 in the law #1
-scanner), 77 tracked files, 87 files on disk, 26 Rust sources, 16 locked dependencies, `protocol` on its own
-with `serde` + `serde_json` as its only dependencies, `desktop` production build at 326.1 KiB for its
-largest asset. These are the numbers a later row has to move, not targets — none of them is a threshold
-anything enforces.
+Taken 2027-01-02 on this machine (`rustc 1.101.0`), on the committed tree with `GATE: PASS (31 pass, 0 skip)`
+— no check prints `SKIP` any more, every one of them has a row that is `DONE`: 267 declared tests (53 in the
+`protocol` library, 15 of those on the record, 10 golden-byte; 5 in `process-tree`, 16 in `supervisor`, 75 in
+the sidecar, 108 in `xtask`), 86 tracked files, 96 files on disk, 33 Rust sources, 16 locked dependencies,
+`protocol` on its own with `serde` + `serde_json` as its only dependencies, `desktop` production build at
+326.1 KiB for its largest asset. These are the numbers a later row has to move, not targets — none of them is
+a threshold anything enforces.
