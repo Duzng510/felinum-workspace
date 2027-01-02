@@ -96,11 +96,14 @@ Runtime paths:
   naming the row). Catalog-pin rewriting (`--write`) lands with the catalog law.
 - `cargo run -p xtask -- build-sidecar --stage --release` — stdout is only the absolute executable path (T034).
 - `cargo run -p xtask -- wire-corpus <backend>` (T014), `platform-counts <crate>` (T039),
-  `ts-types [--check]` (T006).
+  `ts-types [--check]` (T006), `theme-pin [--write]` (T006).
 - `cargo test -p <crate>` — per-crate tests; never `cargo run` on a library crate.
 - Fuzz (T037): `cargo build --release -p fuzz`, then
   `timeout 130 cargo run --release -p fuzz -- --seeds-only`.
-- Node is a prerequisite only for the frontend gate step from T006.
+- Node is a prerequisite only for the frontend gate step from T006. `theme-pin --write` is the only thing
+  that rewrites `tools/theme_pin.txt`; an unpinned declaration reads red until a human reviews the diff.
+- `ci.yml` runs `actions/setup-node` and `npm --prefix desktop ci` before the verdict, because the
+  `desktop-build` line shells out to `npm --prefix desktop run build`.
 
 ## Secret and machine-path scan (L17)
 

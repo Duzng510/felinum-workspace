@@ -110,6 +110,18 @@ pub fn run_checks(snap: &Snapshot) -> Vec<Check> {
             protocol_leaf_findings,
             PROTOCOL_LEAF_REDS,
         ),
+        desktop_build_check(snap),
+        red_proof_check(
+            "desktop-build-red-proof",
+            desktop_build_findings,
+            DESKTOP_BUILD_REDS,
+        ),
+        mirror_check(snap),
+        red_proof_check(
+            "wire-mirror-red-proof",
+            crate::tstypes::mirror_findings,
+            crate::tstypes::MIRROR_REDS,
+        ),
     ];
     // Each check runs twice on purpose: once over the real repo, once over snapshots whose only
     // difference is a planted error, so a check that can never fail cannot report PASS.
@@ -355,6 +367,21 @@ fn protocol_leaf_check(snap: &Snapshot) -> Check {
     Check::fail(name, findings.join("; "))
 }
 
+/// The renderer imports a generated mirror of the wire types instead of hand-written declarations.
+/// This line re-runs the generator over the sources in the snapshot and compares, so a committed
+/// `desktop/src/protocol.ts` that no longer matches the crate is red before anyone opens the app.
+fn mirror_check(snap: &Snapshot) -> Check {
+    let name = "wire-mirror";
+    let findings = crate::tstypes::mirror_findings(snap);
+    if findings.is_empty() {
+        return Check::pass(
+            name,
+            format!("{} matches protocol", crate::tstypes::OUTPUT_PATH),
+        );
+    }
+    Check::fail(name, findings.join("; "))
+}
+
 fn protocol_leaf_findings(snap: &Snapshot) -> Vec<String> {
     let Some(manifest) = snap
         .tracked
@@ -434,8 +461,155 @@ fn plant_dependency_table_outside_the_manifest(snap: &mut Snapshot) {
     });
 }
 
-/// A check that can never fail is not a check: the clean probe must pass, and every planted
-/// error must produce a finding.
+const DESKTOP_MANIFEST: &str = "desktop/package.json";
+
+/// The renderer's own build line: typecheck plus production bundle, run the way a developer runs it.
+/// Node is a prerequisite of this line only — the gate never installs it, and a machine without npm
+/// is told so out loud.
+fn desktop_build_check(snap: &Snapshot) -> Check {
+    let name = "desktop-build";
+    if !snap
+        .tracked
+        .iter()
+        .any(|file| file.path == DESKTOP_MANIFEST)
+    {
+        return Check::fail(name, format!("{DESKTOP_MANIFEST} is not tracked"));
+    }
+    let Ok(output) = Command::new("npm")
+        .args(["--prefix", "desktop", "run", "build"])
+        .output()
+    else {
+        return Check::skip(name, "npm not on PATH");
+    };
+    if !output.status.success() {
+        let combined = format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return Check::fail(
+            name,
+            format!("desktop build failed: {}", stderr_tail(&combined)),
+        );
+    }
+    match largest_asset() {
+        Some((path, bytes)) => Check::pass(
+            name,
+            format!("built, largest asset {path} at {}", kibibytes(bytes)),
+        ),
+        None => Check::fail(name, "build succeeded but wrote no desktop/dist asset"),
+    }
+}
+
+/// The bundle report: the biggest file the production build emitted.
+fn largest_asset() -> Option<(String, u64)> {
+    let desktop = Path::new(env!("CARGO_MANIFEST_DIR")).join("../desktop");
+    let mut best: Option<(String, u64)> = None;
+    let mut stack = vec![desktop.join("dist")];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+                continue;
+            }
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            let relative = path
+                .strip_prefix(&desktop)
+                .unwrap_or(path.as_path())
+                .to_string_lossy()
+                .replace('\\', "/");
+            if best.as_ref().is_none_or(|(_, size)| meta.len() > *size) {
+                best = Some((relative, meta.len()));
+            }
+        }
+    }
+    best
+}
+
+fn kibibytes(bytes: u64) -> String {
+    format!("{:.1} KiB", bytes as f64 / 1024.0)
+}
+
+/// What the build line is wired to. A manifest whose `build` script stops typechecking turns the
+/// `desktop-build` line into a bundler that ships type errors, so the wiring is checked too.
+fn desktop_build_findings(snap: &Snapshot) -> Vec<String> {
+    let Some(manifest) = snap
+        .tracked
+        .iter()
+        .find(|file| file.path == DESKTOP_MANIFEST)
+    else {
+        return Vec::new();
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&manifest.content) else {
+        return vec![format!("{DESKTOP_MANIFEST} is not valid JSON")];
+    };
+    let mut findings = Vec::new();
+    let build = value
+        .get("scripts")
+        .and_then(|scripts| scripts.get("build"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("");
+    if !build.contains("tsc --noEmit") {
+        findings.push(format!(
+            "{DESKTOP_MANIFEST} scripts.build does not typecheck the renderer"
+        ));
+    }
+    if !build.contains("vite build") {
+        findings.push(format!(
+            "{DESKTOP_MANIFEST} scripts.build does not produce a bundle"
+        ));
+    }
+    for (table, name) in [
+        ("dependencies", "react"),
+        ("devDependencies", "tailwindcss"),
+        ("devDependencies", "@tailwindcss/vite"),
+    ] {
+        if !value
+            .get(table)
+            .is_some_and(|deps| deps.get(name).is_some())
+        {
+            findings.push(format!("{DESKTOP_MANIFEST} {table} is missing `{name}`"));
+        }
+    }
+    findings
+}
+
+const DESKTOP_BUILD_REDS: &[laws::RedCase] = &[
+    laws::RedCase {
+        name: "build script that bundles without typechecking",
+        plant: plant_build_without_typecheck,
+    },
+    laws::RedCase {
+        name: "manifest without the theme plugin",
+        plant: plant_manifest_without_theme_plugin,
+    },
+];
+
+fn plant_build_without_typecheck(snap: &mut Snapshot) {
+    snap.tracked.push(desktop_manifest(
+        r#"{"dependencies":{"react":"19"},"devDependencies":{"tailwindcss":"4","@tailwindcss/vite":"4"},"scripts":{"build":"vite build"}}"#,
+    ));
+}
+
+fn plant_manifest_without_theme_plugin(snap: &mut Snapshot) {
+    snap.tracked.push(desktop_manifest(
+        r#"{"dependencies":{"react":"19"},"devDependencies":{"tailwindcss":"4"},"scripts":{"build":"tsc --noEmit && vite build"}}"#,
+    ));
+}
+
+fn desktop_manifest(content: &str) -> SourceFile {
+    SourceFile {
+        path: DESKTOP_MANIFEST.to_string(),
+        content: content.to_string(),
+    }
+}
+
 /// A check that can never fail is not a check: the clean probe must pass and every planted error
 /// must produce a finding.
 fn red_proof_check(name: &str, run: laws::Check, reds: &'static [laws::RedCase]) -> Check {
@@ -503,8 +677,9 @@ fn truncate(text: &str, width: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        State, Tally, declared_dependencies, law_check_name, protocol_leaf_findings,
-        snapshot_check, tally_of, verdict_line,
+        DESKTOP_BUILD_REDS, State, Tally, declared_dependencies, desktop_build_findings,
+        law_check_name, protocol_leaf_findings, red_proof_check, snapshot_check, tally_of,
+        verdict_line,
     };
     use crate::laws::LAWS;
     use crate::snapshot::{Snapshot, SourceFile};
@@ -661,7 +836,36 @@ mod tests {
                 "law-5-registry-shape",
                 "law-8-panic-ratchet",
                 "law-14-dependency-licences",
+                "law-12-palette-pin",
             ]
         );
+    }
+
+    #[test]
+    fn the_frontend_pairs_catch_their_own_planted_errors() {
+        let palette = LAWS
+            .iter()
+            .find(|law| law.name == "law #12 palette pin")
+            .expect("law #12 must be in the table to be provable");
+        for check in [
+            red_proof_check("law-12-palette-pin-red-proof", palette.check, palette.reds),
+            red_proof_check(
+                "desktop-build-red-proof",
+                desktop_build_findings,
+                DESKTOP_BUILD_REDS,
+            ),
+            red_proof_check(
+                "wire-mirror-red-proof",
+                crate::tstypes::mirror_findings,
+                crate::tstypes::MIRROR_REDS,
+            ),
+        ] {
+            assert!(
+                matches!(check.state, State::Pass),
+                "{} reported {}",
+                check.name,
+                check.detail
+            );
+        }
     }
 }

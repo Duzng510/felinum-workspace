@@ -4,8 +4,8 @@
 | T002 | xtask verify/laws: laws #4 #5 #8 #14, verdict and exit-code contract | DONE | PR #2 |
 | T003 | CI workflow ci.yml: single required verify job, same gate command as local | DONE | PR #3 |
 | T004 | protocol: event types, NDJSON, golden-byte parity, fixtures/protocol | DONE | PR #4 |
-| T005 | HandoffCard + TeamPlanDag + lease/cap types; docs/orchestration.md | DOING | PR #5 |
-| T006 | Clone desktop/ from prototype: Vite + React 19 + TS + Tailwind v4, mock typed via ts-types, law #12 theme pin | TODO |  |
+| T005 | HandoffCard + TeamPlanDag + lease/cap types; docs/orchestration.md | DONE | PR #5 |
+| T006 | Clone desktop/ from prototype: Vite + React 19 + TS + Tailwind v4, mock typed via ts-types, law #12 theme pin | DOING | PR #6 |
 | T007 | law #13: handoff is a declared wire type | TODO |  |
 | T008 | law #10 manifest floors measured from root lockfile | TODO |  |
 | T009 | Session-record schema declared before first backend; open docs/status.md | TODO |  |

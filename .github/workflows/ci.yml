@@ -17,5 +17,18 @@ jobs:
       - name: Add the components the gate drives
         run: rustup component add clippy rustfmt
 
+      # The gate's `desktop-build` line runs `npm --prefix desktop run build`, so the renderer's
+      # dependencies have to be installed before the verdict is read. Node is a prerequisite of that
+      # one line only; the gate itself never installs it.
+      - name: Set up Node for the frontend gate step
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: npm --prefix desktop ci
+        run: npm --prefix desktop ci
+
       - name: cargo run -p xtask -- verify
         run: cargo run -p xtask -- verify

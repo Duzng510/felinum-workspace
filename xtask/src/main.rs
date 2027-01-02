@@ -1,19 +1,26 @@
-//! Repository gate: `verify` prints the verdict contract, `laws` reports each law's state.
+//! Repository gate: `verify` prints the verdict contract, `laws` reports each law's state,
+//! `ts-types` regenerates the wire mirror `desktop/` imports, `theme-pin` regenerates the palette pin.
 
 mod gate;
 mod laws;
 mod licences;
+mod palette;
 mod registry;
 mod secrets;
+mod sha256;
 mod snapshot;
+mod tstypes;
 
 use std::path::Path;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    match std::env::args().nth(1).as_deref() {
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
         Some("verify") => gate::run_and_report(),
         Some("laws") => report_laws(),
+        Some("ts-types") => tstypes::command(args.iter().skip(2).any(|arg| arg == "--check")),
+        Some("theme-pin") => palette::command(args.iter().skip(2).any(|arg| arg == "--write")),
         Some(other) => {
             eprintln!("unknown subcommand `{other}`");
             usage();
@@ -69,5 +76,5 @@ fn report_unit(
 }
 
 fn usage() {
-    eprintln!("usage: cargo run -p xtask -- <verify|laws>");
+    eprintln!("usage: cargo run -p xtask -- <verify|laws|ts-types [--check]|theme-pin [--write]>");
 }

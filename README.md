@@ -3,9 +3,11 @@
 > About: Linux-only orchestrator for external coding-agent CLIs — it keeps the plan, issues single-writer
 > leases, forces every handoff through a decision, and lets external agent CLIs do the real work.
 
-A Rust monorepo (sidecar + workspace crates) with a Tauri 2 + React 19 desktop app. Status: **T001 scaffold**
-— governance, registry and workspace skeleton exist; no runnable sidecar or UI yet. The roadmap lives in
-[docs/TASKS.md](docs/TASKS.md) and the full spec in [docs/SPEC.md](docs/SPEC.md).
+A Rust monorepo (sidecar + workspace crates) with a Tauri 2 + React 19 desktop app. Status: **wire and shell**
+— governance, the gate and CI are in place; the `protocol` crate holds the NDJSON wire (events, framing,
+golden-byte fixtures, handoff objects); `desktop/` renders the interface against mock data. There is no
+runnable sidecar and no live backend connection yet. The roadmap lives in [docs/TASKS.md](docs/TASKS.md) and
+the full spec in [docs/SPEC.md](docs/SPEC.md).
 
 ## Promises
 
@@ -22,13 +24,14 @@ lane only and are labelled as such wherever they appear.
 ## Requirements
 
 - Linux only (Arch or Debian/Ubuntu). No Windows/macOS support.
-- Rust toolchain (repo gates run on stable; per-crate MSRV floors are measured at T008, see `docs/SPEC.md` §1).
+- Rust toolchain (repo gates run on stable; per-crate MSRV floors are still unmeasured, see `docs/SPEC.md` §1).
   Locally verified with `rustc 1.101.0` / `cargo 1.101.0` on Arch Linux (2027-01-01).
-- Tauri 2 Linux prerequisites (needed once `desktop/` exists, from T006):
+- Tauri 2 Linux prerequisites (needed once the native shell lands in `desktop/src-tauri`):
   Arch `webkit2gtk-4.1`, `libsoup3`, `gtk3`, `pkgconf`;
   Debian/Ubuntu `libwebkit2gtk-4.1-dev`, `libjavascriptcoregtk-4.1-dev`, `libsoup-3.0-dev`, `libgtk-3-dev`,
   `libglib2.0-dev`.
-- Node.js only for the frontend gate step from T006 (verified locally with Node `v26.15.1`, npm `12.2.3`).
+- Node.js and npm for the `desktop/` build and the frontend gate step (verified locally with Node
+  `v26.15.1`, npm `12.2.3`).
 - No model requirement to start; an external agent CLI signed in on the machine is enough.
 
 ## Quickstart
@@ -36,12 +39,20 @@ lane only and are labelled as such wherever they appear.
 ```sh
 git clone https://github.com/Duzng510/felinum-workspace.git
 cd felinum-workspace
+npm --prefix desktop ci
 cargo run -p xtask -- verify
 ```
 
-The gate is being built row by row: at T001 `xtask` is a skeleton that reports `verify` is not implemented
-yet; the verdict contract lands in T002 and CI runs the same command, so a clean clone needs no extra setup
-until the desktop row (T006).
+`cargo run -p xtask -- verify` prints one line per gate check, then a `GATE: PASS|FAIL` verdict, and CI runs
+the same command. The frontend lines drive `desktop/`, so they need the install above; without it the gate
+says so instead of passing quietly. To open the interface:
+
+```sh
+npm --prefix desktop run dev
+```
+
+`desktop/` is a mock-data shell — every panel renders from data whose types come from
+`cargo run -p xtask -- ts-types`, and no sidecar process is spawned yet.
 
 ## Configuration
 
