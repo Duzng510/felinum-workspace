@@ -3,7 +3,7 @@
 //! A grant is keyed by the plan's revision rather than by card alone: `revision` is now the digest the plan's
 //! own bytes prove, and `plan_id` is inside that digest, so no other plan can arrive carrying an approval
 //! (`docs/tasks/T012-handoff-approval.md`). What the ledger does *not* hold is a card's fate once approved —
-//! dispatch, leases and cost ceilings are T013, T030 and T035.
+//! dispatch belongs to T030's waves, and the lease and the ceiling a card claims to T013.
 
 use std::collections::BTreeSet;
 

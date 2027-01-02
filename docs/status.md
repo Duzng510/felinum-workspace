@@ -189,6 +189,7 @@ numbers and their flags live here, not in a code comment.
 | version position | first key of the frame | `Frame` declares `v` before the flattened event |
 | frame wrapper | shared by events, cards and records | nothing that travels as a frame gets to pick its own framing |
 | handoff surfaces | `protocol::HandoffObject` only | law #13 refuses a card that exists as prompt text |
+| a decision about a handoff | `handoff_decision`: the card, the unit, the revision it was answered against, and one of seven verdicts | `Event::HandoffDecision` · `protocol::Verdict` |
 | child environment | names only, never values | `HandoffError::EnvNameNotAVariable` |
 | cost ceiling | a card sets at least one arm | `HandoffError::NoCostCeiling` |
 | turn identity inside a session | `t-<n>`, counting up from `t-1`, allocated by the sidecar and never by the driver | `serve::Live::run_turn` |
@@ -217,6 +218,29 @@ the list of limits it enforces.
 | a button the operator pointed at | answered by the `optionId` the agent itself sent, never by a position, so a narrower answer cannot become a wider grant | `acp::Decision::Choose` |
 | waiting inside a grace window | polled every `10` ms rather than blocked on | `child::REAP_TICK` |
 | platform conditionals | zero outside Linux, in either direction, across a closed tree list | law #1 (`xtask/src/platform.rs`) |
+
+### On an approved plan
+
+What an answer means, and what it cannot reach. One record decides it (`runtime/src/team/approve.rs`) so
+a lease gate, a wave runner and a card view all read the same answer instead of each re-deciding what a
+nod was about.
+
+| Cap | Value | Where it bites |
+|---|---|---|
+| what one nod covers | the revision the plan's own bytes prove — not a card, not a session | `Ledger::verdict` → `void_revision` |
+| an edit to a plan somebody nodded at | retires every answer given for it, including a re-stamped one | same arm, keyed on `plan.revision != ledger.revision` |
+| a plan that does not validate | approves nothing, even under a stamp it can prove | `Ledger::verdict`, first clause |
+| an unanswered card | reaches no driver | `Verdict::Undecided`, `Ledger::dispatchable` |
+| a unit behind a refusal | reports `blocked` and is not asked again | `Ledger::waiting_on_a_refusal` |
+| a unit the batch carried no card for | is nobody's refusal, so it blocks nothing | `Ledger::waiting_on_a_refusal`, the `carried` guard |
+| a card wider than its unit | `outside_scope`: a nod covers the plan, not a path the plan never named | `TeamPlanDag::covers` |
+| a card naming an ungranted variable | `env_not_granted` — the allowlist is checked against the names the child was spawned with, and is never a grant | `Ledger::new(.., env_granted)` · `serve::Live::env_names` |
+| the text a turn runs with | the plan's unit — its objective and its declared paths, never the card's payload | `repl::turn_prompt` |
+| the order the batch is shown and run in | one walk: unit order, ties by card id | `team::in_plan_order` |
+| a plan file | one `team_plan`, at least one card, every non-blank line a handoff frame | `team::plan::read_plan` |
+| a plan with nobody to answer | refused at startup: a served stream declines every card in silence, so it is not given one | `felinum_sidecar::needs_a_reader` |
+| when the plan is read | before a lock is taken and before a driver starts, so a file that does not decode leaves nothing running | `felinum_sidecar::session` |
+| an input that ends | a refusal, never a default yes | `repl::batch_choice` · `repl::answered_yes` |
 
 ## 4. Refusal messages
 
@@ -267,6 +291,7 @@ code prints:
 | `DuplicateUnit` | ``unit `<id>` is declared twice in one plan`` |
 | `UnknownDependency` | ``unit `<id>` depends on `<dep>`, which this plan does not declare`` |
 | `DependencyCycle` | `units <a, b> depend on each other in a cycle: no order runs them` |
+| `RevisionNotDerived` | `` `<stated>` is not this plan's own digest: stamp the revision as <digest>`` |
 | `UnknownUnit` | ``card cites unit `<id>`, which this plan does not declare`` |
 | `RevisionMismatch` | ``unit `<id>` is approved under <card_rev> but the plan is <plan_rev>`` |
 | `ScopeOutsidePlan` | ``unit `<id>` reaches path(s) <a, b> outside the approved revision: re-plan and ask again`` |
@@ -373,6 +398,70 @@ cần phê duyệt: <title>              (“(lệnh không tên)” when the dr
 A number answers with the `optionId` of that button, `y` allows once, and everything else — `n`, an
 unparseable answer, a number outside the list, end of input — denies. An agent that offered no buttons is
 said so in the question itself, and the answer is a decline.
+
+### A `--plan` session
+
+The plan question is asked once for the batch, whatever the batch holds, and every card is listed in it
+once. The numbers are the whole interaction: `1` nods the revision, `2` asks card by card, anything else —
+`3`, an empty line, an input that ends — refuses. Nothing defaults to yes.
+
+```
+plan · <plan_id> · <n> unit · sha256:<4 hex>… — sửa plan là đổi hash, phê duyệt cũ mất hiệu lực
+cần phê duyệt · <n> bàn giao trên plan <plan_id>
+  <card_id> → <driver> · [write <a, b> · read <c>] · lease <mode> · <lane> · jail <jail> · egress <egress> · cap <s>s[/<t>t][/<c>c] · env <A,B>
+  1. duyệt cả plan  2. từng bàn giao  3. từ chối  (Enter = từ chối)
+```
+
+- a unit with neither a write nor a read path renders its scope as `không phạm vi`, and a card with no arm
+  of `cap` set shows no `cap` segment at all — an unset ceiling is absent, not `0`;
+- the revision is the digest the plan's own bytes prove, shortened to four hex digits and an ellipsis. The
+  full stamp rides the wire frames, never the terminal line;
+- in the per-card path each card is asked with `  duyệt <card_id>? y = duyệt, n = từ chối (Enter = từ chối)`,
+  in the order the units run — which is the order `dispatchable` will hand them to a driver;
+- every card's answer is written to the stream before a driver is asked for anything, as
+  `· bàn giao <card_id>: <word>`; a card that was refused or blocked is in that record too;
+- a batch that cleared nothing prints `— không bàn giao nào chạy`, so an answered-but-ran-nothing session
+  is not the same silence as a session that ended;
+- a card whose unit the plan does not carry gets
+  `!! bàn giao <card_id> cites unit <unit_id> the plan does not carry` and no turn.
+
+| Verdict on the wire | Word the operator reads |
+|---|---|
+| `approved_revision` | `đã duyệt` |
+| `denied` | `từ chối` |
+| `blocked` | `bị chặn` |
+| `void_revision` | `hết hiệu lực` |
+| `outside_scope` | `ngoài phạm vi` |
+| `undecided` | `chưa quyết` |
+| `env_not_granted` | `không cấp biến môi trường` |
+
+The turn a cleared card runs is prompted with the plan's unit, not the card's payload:
+
+```
+<objective> (đơn vị <unit_id>)
+write: <path, path>
+read: <path, path>
+```
+
+A plan reaches this only from a file, and a file that half-reads is refused before a driver is started. The
+machine-facing refusals (`runtime/src/team/plan.rs`, `runtime/src/bin/felinum_sidecar.rs`):
+
+| Case | Message |
+|---|---|
+| a line that is not a handoff frame | `<path>:<line> is not a handoff frame: <decode message>` |
+| a second plan in one file | `<path>:<line> states a second plan for one session` |
+| a card the wire refuses | `<path>:<line> card <card_id>: <handoff message>` |
+| a plan that cannot prove its own stamp | `<path>:<line> plan <plan_id>: <handoff message>` |
+| a file with no plan | `<path> carries no team_plan` |
+| a file with no card | `<path> carries no handoff card to approve` |
+| a plan file that cannot be read | `refused · <path> is not readable: <error>` |
+| a plan handed to a served stream | `refused · --plan needs a person to answer; --serve has nobody to ask` |
+| `--plan` with no file | `usage: --plan needs a plan file` |
+| `--plan` given twice | `usage: one --plan per session, given twice` |
+
+`<line>` counts from one, so the number names the line a person can open and fix. A blank or whitespace-only
+line is skipped rather than refused: a hand-edited file has trailing whitespace, and a plan that fails on it
+teaches the operator nothing about their plan.
 
 `felinum-sidecar` exits `0` when the last turn completed, `1` when a session was refused or a turn failed,
 and `2` on a usage error — the three codes L02 allocates, and no others.
@@ -523,12 +612,14 @@ a green lie.
 ## 8. Measured today, for reference
 
 Taken 2027-01-02 on this machine (`rustc 1.101.0`), on the committed tree with `GATE: PASS (31 pass, 0 skip)`
-— no check prints `SKIP` any more, every one of them has a row that is `DONE`: 267 declared tests (53 in the
-`protocol` library, 15 of those on the record, 10 golden-byte; 5 in `process-tree`, 16 in `supervisor`, 75 in
-the sidecar, 108 in `xtask`), 86 tracked files, 96 files on disk, 33 Rust sources, 16 locked dependencies,
-`protocol` on its own with `serde` + `serde_json` as its only dependencies, `desktop` production build at
-326.1 KiB for its largest asset. These are the numbers a later row has to move, not targets — none of them is
-a threshold anything enforces.
+— no check prints `SKIP` any more, every one of them has a row that is `DONE`: 300 declared tests (64 in the
+`protocol` library, 23 of those on the handoff rules and 14 on the record, plus 10 golden-byte; 5 in
+`process-tree`, 16 in `supervisor`, 92 in `runtime` — 16 of them on the approval ledger and the plan reader —
+and 7 in the sidecar binary, 106 in `xtask`), 91 tracked files, 101 files on disk outside `target/`, `.git/`,
+`node_modules/` and `desktop/dist/`, 37 Rust sources, 16 packages in the root lock beyond the five workspace
+members, `protocol` on its own with `serde` + `serde_json` as its only dependencies, `desktop` production
+build at 326.1 KiB for its largest asset. These are the numbers a later row has to move, not targets — none of
+them is a threshold anything enforces.
 
 ## 9. Follow-ups after PR #12 (head 450829a)
 
@@ -548,7 +639,7 @@ them is a threshold anything enforces.
    the measured turn, which attached to it rather than starting it. Whether a group stop reaches a daemon
    the driver puts in its own session is unobserved, and it belongs to the row that cancels a turn
    mid-flight.
-3. **No ceiling on the handshake, and no bounded timeout in the harness.** `Live::open` (`runtime/src/serve.rs:111`)
+3. **No ceiling on the handshake, and no bounded timeout in the harness.** `Live::open` (`runtime/src/serve.rs:112`)
    blocks on the read with no deadline, so a driver that answers `initialize` slowly holds the session open
    indefinitely. The only field marks are `session/new` at 2 s warm and 5.4 s cold, and one counting turn
    that took 72 s end to end with its shell call spanning 7 s to 72 s and 10571 tokens reported. **No ceiling
@@ -556,3 +647,39 @@ them is a threshold anything enforces.
    measured one.** Related and separate: the test harness has no wall of its own, which is why a plant that
    removed the end-of-input check spun on a closed pipe for 31 minutes before it was killed. A bounded
    timeout makes that class of regression fail in seconds instead of hanging a CI job.
+
+## 10. Follow-ups after T012 (head 16c9ae0)
+
+What the approval row built without settling, and the two properties its mutation sweep could not reach.
+
+1. **The desktop discards every answer an operator gives.** `desktop/src/adapter/fold.ts:34` folds the
+   eight frames a turn produces and has no `handoff_decision` arm, so a `--plan` session streamed into the UI
+   loses the record the terminal just wrote: the type exists in the mirror
+   (`desktop/src/protocol.ts:30`), the frame arrives, and it is dropped. The row that wires real data into the
+   UI (`T033`) owns the fold and the view together — a fold with nothing to render it would be a second change
+   to the same file.
+2. **One stamp, two spellings.** `desktop/src/data/mock.ts:366` shows a revision as `rev 3 · 8f3a91c2`, eight
+   hex digits, while the terminal now shows `sha256:8f3a…` — four digits and an ellipsis — because the
+   operator is meant to compare the header against the file they were given. The mock predates the ledger;
+   whichever form survives has to be the one both ends print, and the pin for it belongs to the row that puts
+   the plan in front of a person in the UI.
+3. **Nothing in this repository writes a plan file.** `--plan` reads NDJSON off a path, and the frames it
+   accepts are the ones law #13 pins, but no producer exists: the store (`T014`) does not hold a plan yet and
+   the desktop has no authoring surface. So the row proves the *reading* of an approval and not the life of a
+   plan from draft to dispatch. The first real `--plan` run is the witness that the shape this row accepted
+   is the shape something can actually emit.
+4. **No live `--plan` session has been driven.** Every test hands `run_plan` a scripted `turn` closure; the
+   capture in `docs/external-backends.md` was taken without a plan. What remains unobserved is the ordinary
+   version of it — a batch of real cards against OpenCode, one refused in the middle, and what the driver
+   does with a session whose first turns never arrived.
+
+Two properties the sweep could not reach, stated because they are the reason the tests are shaped the way
+they are:
+
+- the plan file is read *before* the locks are taken and before a driver starts, so a file that does not
+  decode cannot leave a session running behind a question nobody was asked. That is a sequence, not a branch:
+  no text plant expresses it, and only a run against the real filesystem witnesses it.
+- the question is flushed to the writer before the answer is read. A `Vec` writer in a test cannot observe a
+  flush, so `a_batch_answer_is_asked_once_and_the_reader_that_ends_refuses` proves the weaker and checkable
+  thing instead — that the bytes of the question reached the sink before the reader was asked — through a
+  writer that counts what it has been given at the moment of the read.
