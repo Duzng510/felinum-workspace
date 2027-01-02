@@ -7,3 +7,4 @@ fuzz/crashes/
 !.env.example
 *.log
 .DS_Store
+desktop/.vite/

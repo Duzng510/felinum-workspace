@@ -2,6 +2,7 @@
 //! `ts-types` regenerates the wire mirror `desktop/` imports, `theme-pin` regenerates the palette pin.
 
 mod gate;
+mod handoff;
 mod laws;
 mod licences;
 mod palette;

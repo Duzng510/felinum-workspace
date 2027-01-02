@@ -92,3 +92,16 @@ Enforcement, and it is not advisory: the single-writer lease gate in `runtime/sr
 in the UI), the path jail behind `scope`, the environment scrub behind `env_allowlist`, and the turn
 engine that arms `cap`. `protocol` only fixes what a handoff must say out loud, so that the first
 spawn attempt, the session record and the reviewer are all reading the same declared object.
+
+## The gate reads the same type
+
+A card committed to this repo is checked by the code that is supposed to honour it. The gate decodes
+every frame under `fixtures/protocol` through `HandoffObject::decode`, then calls the same
+`HandoffCard::validate`, `TeamPlanDag::validate` and `covers` a runtime would call, so a committed card
+that no longer reads back, or one that reaches past its plan, reddens the gate rather than the first
+spawn. A rule the gate re-implemented in its own words could go green while the type moved, which is the
+same failure as a handoff written as prose.
+
+The second half is the inverse: a card payload that turns up inside the text of a skill pack or an MCP
+manifest is a finding, because nothing on that path validates it. `cargo run -p xtask -- laws` prints
+both halves, and each one carries a planted error that proves it can still go red.

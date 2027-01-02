@@ -80,10 +80,19 @@ export function foldTurn(frames: WireFrame[]): Block[] {
         break;
       }
       case "turn_finished":
-      case "stream_closed":
         flushSteps();
         blocks.push({ kind: "finished", outcome: event.outcome });
         break;
+      case "stream_closed": {
+        flushSteps();
+        // A stream that closes with no turn end never got one: the backend died or refused before
+        // `turn_finished`. Saying so is the only thing this frame can render, and it must not read as
+        // a second end of turn on a stream that already reported one.
+        if (!blocks.some((block) => block.kind === "finished")) {
+          blocks.push({ kind: "finished", outcome: event.outcome });
+        }
+        break;
+      }
     }
   }
   flushSteps();
