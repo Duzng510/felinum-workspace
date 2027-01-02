@@ -13,7 +13,7 @@ the full spec in [docs/SPEC.md](docs/SPEC.md).
 
 | Promise | Scope | Meaning |
 |---|---|---|
-| No handoff without a decision | whole product | `HandoffCard` is a wire type, not prompt text. Approvals are grouped at plan/DAG level. |
+| No handoff without a decision | whole product | `HandoffCard` is a wire type, not prompt text — the gate decodes every committed handoff frame through that type and refuses a card that turns up inside prompt text. Approvals are grouped at plan/DAG level. |
 | Secrets do not cross the bridge unless allowed | whole product | Children get an env allowlist, not the parent's env. Does not claim to block an external CLI from reading files on its own. |
 | Every path stays inside the workspace | native lane only | Symlinks resolved, jailed to root. External-lane cards state `jail: non-enforced`. |
 | Remote egress is fail-closed | native lane only | Resolve-once DNS policy. External-lane cards state `egress: provider-managed`. |
