@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::handoff::Verdict;
 use crate::record::Timing;
 
 /// The schema this build emits and accepts. A frame carrying any other value is refused, not guessed
@@ -53,6 +54,16 @@ pub enum Event {
         tool: String,
         status: ToolStatus,
         summary: String,
+    },
+    /// A handoff card that got an answer. `turn_id` is null while the decision is what gates the turn
+    /// it will start. The verdict carries the whole reason: a decision is a wire fact, not a paragraph
+    /// (law #13).
+    HandoffDecision {
+        turn_id: Option<String>,
+        card_id: String,
+        unit_id: String,
+        plan_revision: String,
+        verdict: Verdict,
     },
     /// Diagnostics for the human. `turn_id` is null for anything not tied to a turn.
     Log {
@@ -205,6 +216,46 @@ mod tests {
             json,
             r#"{"v":1,"type":"turn_finished","turn_id":"t-1","outcome":"cancelled","timing":{"seconds":null,"tokens":null,"credits":null}}"#
         );
+    }
+
+    #[test]
+    fn the_decision_frame_names_the_card_it_gates() {
+        let json = encode(&Event::HandoffDecision {
+            turn_id: None,
+            card_id: "card-u4".to_string(),
+            unit_id: "u4".to_string(),
+            plan_revision: "sha256:51195bab".to_string(),
+            verdict: Verdict::Undecided,
+        });
+        assert_eq!(
+            json,
+            r#"{"v":1,"type":"handoff_decision","turn_id":null,"card_id":"card-u4","unit_id":"u4","plan_revision":"sha256:51195bab","verdict":"undecided"}"#
+        );
+    }
+
+    #[test]
+    fn a_decision_travels_as_the_verdict_alone() {
+        let json = encode(&Event::HandoffDecision {
+            turn_id: Some("t-1".to_string()),
+            card_id: "card-u2".to_string(),
+            unit_id: "u2".to_string(),
+            plan_revision: "sha256:51195bab".to_string(),
+            verdict: Verdict::ApprovedRevision,
+        });
+        assert!(
+            !json.contains("reason") && !json.contains("objective"),
+            "a verdict must not smuggle prose onto the wire: {json}"
+        );
+        let frame: Frame<Event> = serde_json::from_str(&json).expect("frame parses back");
+        assert_eq!(frame.event, {
+            Event::HandoffDecision {
+                turn_id: Some("t-1".to_string()),
+                card_id: "card-u2".to_string(),
+                unit_id: "u2".to_string(),
+                plan_revision: "sha256:51195bab".to_string(),
+                verdict: Verdict::ApprovedRevision,
+            }
+        });
     }
 
     #[test]

@@ -490,6 +490,48 @@ impl fmt::Display for Egress {
     }
 }
 
+/// How a handoff card was answered. One name carries the whole reason, so the answer a stream records is
+/// the answer that was given and nothing has to be reconstructed from prose around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// The operator approved the revision this card cites, and `covers` places the card inside it.
+    ApprovedRevision,
+    /// The operator answered no.
+    Denied,
+    /// A unit earlier in the plan's order was denied, so this one never reached a driver.
+    Blocked,
+    /// The plan no longer states the revision that was approved, or it does not validate: the batch is
+    /// void and the owner is asked again.
+    VoidRevision,
+    /// The card reaches past its unit's scope. A narrower card is normal, a wider one re-plans.
+    OutsideScope,
+    /// Nothing was recorded for this card. No card dispatches in this state.
+    Undecided,
+    /// The card asks for an environment variable the session's driver never received.
+    EnvNotGranted,
+}
+
+impl Verdict {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::ApprovedRevision => "approved_revision",
+            Self::Denied => "denied",
+            Self::Blocked => "blocked",
+            Self::VoidRevision => "void_revision",
+            Self::OutsideScope => "outside_scope",
+            Self::Undecided => "undecided",
+            Self::EnvNotGranted => "env_not_granted",
+        }
+    }
+}
+
+impl fmt::Display for Verdict {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Why a handoff does not go on the wire. Each arm points at a field the owner has to fix.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HandoffError {
@@ -1234,6 +1276,27 @@ mod tests {
             egresses[1].to_string(),
             "provider-managed",
             "the external lane flag drifted from the wording a card must carry"
+        );
+        let verdicts = [
+            (Verdict::ApprovedRevision, "approved_revision"),
+            (Verdict::Denied, "denied"),
+            (Verdict::Blocked, "blocked"),
+            (Verdict::VoidRevision, "void_revision"),
+            (Verdict::OutsideScope, "outside_scope"),
+            (Verdict::Undecided, "undecided"),
+            (Verdict::EnvNotGranted, "env_not_granted"),
+        ];
+        for (verdict, spelling) in verdicts {
+            assert_eq!(
+                serde_json::to_string(&verdict).expect("verdict serializes"),
+                format!("\"{spelling}\""),
+                "a consumer prints a verdict the wire does not carry"
+            );
+            assert_eq!(verdict.to_string(), spelling);
+        }
+        assert!(
+            serde_json::from_str::<Verdict>("\"asked_later\"").is_err(),
+            "an unrecorded verdict must be refused, not defaulted to"
         );
     }
 

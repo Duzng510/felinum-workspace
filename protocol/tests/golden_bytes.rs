@@ -11,8 +11,24 @@ use std::path::{Path, PathBuf};
 
 use protocol::event::{Event, Frame, LogLevel, Outcome, SCHEMA_VERSION, ToolStatus};
 use protocol::golden::{EDGE_CASES, HAPPY_PATH};
+use protocol::handoff::Verdict;
 use protocol::ndjson::{decode_all, encode_line};
 use protocol::record::Timing;
+
+/// A plan revision in the shape the wire carries it: the digest `TeamPlanDag::digest()` derives. The
+/// goldens pin what a consumer has to read, so they pin a real one rather than a placeholder.
+const PLAN_REVISION: &str =
+    "sha256:51195bab4340fc13cfeb91cb818149df1016abcc7a2a6b770750b3d007b81e24";
+
+fn decision(turn_id: Option<&str>, card_id: &str, unit_id: &str, verdict: Verdict) -> Event {
+    Event::HandoffDecision {
+        turn_id: turn_id.map(str::to_string),
+        card_id: card_id.to_string(),
+        unit_id: unit_id.to_string(),
+        plan_revision: PLAN_REVISION.to_string(),
+        verdict,
+    }
+}
 
 fn fixture_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/protocol")
@@ -55,6 +71,7 @@ fn happy_path() -> Vec<Event> {
             status: ToolStatus::Completed,
             summary: "3 files".to_string(),
         },
+        decision(Some("t-1"), "card-u2", "u2", Verdict::ApprovedRevision),
         Event::Log {
             turn_id: None,
             level: LogLevel::Info,
@@ -117,6 +134,13 @@ fn edge_cases() -> Vec<Event> {
             status: ToolStatus::Interrupted,
             summary: "user stopped".to_string(),
         },
+        decision(Some("t-2"), "card-u3", "u3", Verdict::Denied),
+        decision(Some("t-2"), "card-u4", "u4", Verdict::Blocked),
+        decision(Some("t-2"), "card-u2", "u2", Verdict::VoidRevision),
+        decision(Some("t-2"), "card-u3", "u3", Verdict::OutsideScope),
+        // A card nobody decided: the answer arrives before the turn it gates, so there is no turn yet.
+        decision(None, "card-u4", "u4", Verdict::Undecided),
+        decision(Some("t-2"), "card-u2", "u2", Verdict::EnvNotGranted),
         Event::Log {
             turn_id: Some("t-2".to_string()),
             level: LogLevel::Error,
@@ -275,6 +299,7 @@ fn every_event_variant_and_enum_spelling_appears_in_a_golden() {
         "text_delta",
         "tool_call",
         "tool_result",
+        "handoff_decision",
         "log",
         "turn_finished",
         "stream_closed",
@@ -295,6 +320,13 @@ fn every_event_variant_and_enum_spelling_appears_in_a_golden() {
         "\"outcome\":\"failed\"",
         "\"timing\":{\"seconds\":12,\"tokens\":3400,\"credits\":null}",
         "\"timing\":{\"seconds\":null,\"tokens\":null,\"credits\":null}",
+        "\"verdict\":\"approved_revision\"",
+        "\"verdict\":\"denied\"",
+        "\"verdict\":\"blocked\"",
+        "\"verdict\":\"void_revision\"",
+        "\"verdict\":\"outside_scope\"",
+        "\"verdict\":\"undecided\"",
+        "\"verdict\":\"env_not_granted\"",
     ] {
         assert!(
             wire.contains(spelling),

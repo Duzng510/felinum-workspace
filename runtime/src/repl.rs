@@ -7,7 +7,7 @@
 
 use std::io::{self, BufRead, Write};
 
-use protocol::{Event, LogLevel, Outcome, ToolStatus};
+use protocol::{Event, LogLevel, Outcome, ToolStatus, Verdict};
 use serde_json::Value;
 
 use crate::acp::{Decision, InitReport, PROTOCOL_VERSION, PermissionOption, Session};
@@ -28,6 +28,20 @@ fn status_word(status: ToolStatus) -> &'static str {
         ToolStatus::Completed => "xong",
         ToolStatus::Failed => "lỗi",
         ToolStatus::Interrupted => "bị cắt",
+    }
+}
+
+/// The Vietnamese word for a recorded handoff verdict. The wire name stays the fact; this is only what
+/// the operator reads beside it.
+pub fn verdict_word(verdict: Verdict) -> &'static str {
+    match verdict {
+        Verdict::ApprovedRevision => "đã duyệt",
+        Verdict::Denied => "từ chối",
+        Verdict::Blocked => "bị chặn",
+        Verdict::VoidRevision => "hết hiệu lực",
+        Verdict::OutsideScope => "ngoài phạm vi",
+        Verdict::Undecided => "chưa quyết",
+        Verdict::EnvNotGranted => "không cấp biến môi trường",
     }
 }
 
@@ -156,6 +170,9 @@ pub fn line_for(event: &Event) -> Option<String> {
                 format!(" — {}", summarize(summary))
             }
         )),
+        Event::HandoffDecision {
+            card_id, verdict, ..
+        } => Some(format!("· bàn giao {card_id}: {}", verdict_word(*verdict))),
         Event::Log { level, message, .. } => Some(match level {
             LogLevel::Info => format!("· {message}"),
             LogLevel::Warn => format!("! {message}"),
@@ -570,6 +587,16 @@ mod tests {
                 outcome: Outcome::Failed
             }),
             Some("— luồng đóng: lỗi".to_string())
+        );
+        assert_eq!(
+            line_for(&Event::HandoffDecision {
+                turn_id: None,
+                card_id: "card-u4".to_string(),
+                unit_id: "u4".to_string(),
+                plan_revision: "sha256:51195bab".to_string(),
+                verdict: Verdict::EnvNotGranted,
+            }),
+            Some("· bàn giao card-u4: không cấp biến môi trường".to_string())
         );
         assert_eq!(
             line_for(&Event::TextDelta {

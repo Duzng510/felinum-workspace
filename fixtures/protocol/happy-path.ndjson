@@ -4,6 +4,7 @@
 {"v":1,"type":"text_delta","turn_id":"t-1","text":"registry"}
 {"v":1,"type":"tool_call","turn_id":"t-1","call_id":"c-1","tool":"list_dir","args":{"path":"protocol/src"}}
 {"v":1,"type":"tool_result","turn_id":"t-1","call_id":"c-1","tool":"list_dir","status":"completed","summary":"3 files"}
+{"v":1,"type":"handoff_decision","turn_id":"t-1","card_id":"card-u2","unit_id":"u2","plan_revision":"sha256:51195bab4340fc13cfeb91cb818149df1016abcc7a2a6b770750b3d007b81e24","verdict":"approved_revision"}
 {"v":1,"type":"log","turn_id":null,"level":"info","message":"workspace opened"}
 {"v":1,"type":"turn_finished","turn_id":"t-1","outcome":"completed","timing":{"seconds":12,"tokens":3400,"credits":null}}
 {"v":1,"type":"stream_closed","outcome":"completed"}

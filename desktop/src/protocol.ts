@@ -27,6 +27,7 @@ export type Event =
   | { type: "text_delta"; turn_id: string; text: string }
   | { type: "tool_call"; turn_id: string; call_id: string; tool: string; args: JsonValue }
   | { type: "tool_result"; turn_id: string; call_id: string; tool: string; status: ToolStatus; summary: string }
+  | { type: "handoff_decision"; turn_id: string | null; card_id: string; unit_id: string; plan_revision: string; verdict: Verdict }
   | { type: "log"; turn_id: string | null; level: LogLevel; message: string }
   | { type: "turn_finished"; turn_id: string; outcome: Outcome; timing: Timing }
   | { type: "stream_closed"; outcome: Outcome };
@@ -128,6 +129,12 @@ export type PlanUnit = {
   depends_on: string[];
   scope: Scope;
 };
+
+/**
+ * How a handoff card was answered. One name carries the whole reason, so the answer a stream records is
+ * the answer that was given and nothing has to be reconstructed from prose around it.
+ */
+export type Verdict = "approved_revision" | "denied" | "blocked" | "void_revision" | "outside_scope" | "undecided" | "env_not_granted";
 
 /**
  * What the native lane may answer for itself. Handoff approval is a separate axis: this decides
