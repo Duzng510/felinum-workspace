@@ -358,6 +358,15 @@ pub fn scan_source(content: &str) -> SourceStats {
             }
             continue;
         }
+        if ch == 'r'
+            && !index
+                .checked_sub(1)
+                .is_some_and(|before| chars[before].is_alphanumeric() || chars[before] == '_')
+            && let Some(end) = raw_string_end(&chars, index)
+        {
+            index = end;
+            continue;
+        }
         if ch == '"' {
             index += 1;
             while index < chars.len() {
@@ -413,6 +422,35 @@ pub fn scan_source(content: &str) -> SourceStats {
     }
 
     stats
+}
+
+/// The index just past a raw string literal. Fixture JSON in this repo is written raw, and the plain
+/// quote scan would pair those quotes at random — hiding the tests that follow the literal or reading
+/// its text as attributes.
+fn raw_string_end(chars: &[char], at: usize) -> Option<usize> {
+    let mut index = at + 1;
+    let mut hashes = 0usize;
+    while chars.get(index) == Some(&'#') {
+        hashes += 1;
+        index += 1;
+    }
+    if chars.get(index) != Some(&'"') {
+        return None;
+    }
+    index += 1;
+    while index < chars.len() {
+        if chars[index] == '"' {
+            let mut hashes_at_end = 0usize;
+            while chars.get(index + 1 + hashes_at_end) == Some(&'#') {
+                hashes_at_end += 1;
+            }
+            if hashes_at_end >= hashes {
+                return Some(index + 1 + hashes);
+            }
+        }
+        index += 1;
+    }
+    Some(chars.len())
 }
 
 fn starts_with(chars: &[char], at: usize, needle: &str) -> bool {
@@ -550,6 +588,29 @@ mod tests {
             content: "fn fixture() -> &str {\n    \"#[test]\\nfn ghost() {}\\n\"\n}\n".to_string(),
         }];
         assert_eq!(count_tests_in(&sources), 0);
+    }
+
+    #[test]
+    fn a_raw_string_hides_its_own_text_but_not_the_tests_after_it() {
+        let sources = vec![SourceFile {
+            path: "xtask/src/a.rs".to_string(),
+            content: concat!(
+                "const FIXTURE: &str = r#\"{\"a\":\"b\",\"c\":\"#[test]\"}\"#;\n",
+                "const WIDE: &str = r##\"quote \" inside, and #[test] too\"##;\n",
+                "#[cfg(test)]\nmod tests {\n    #[test]\n    fn after_raw_strings() {}\n}\n",
+            )
+            .to_string(),
+        }];
+        assert_eq!(count_tests_in(&sources), 1);
+    }
+
+    #[test]
+    fn an_identifier_that_starts_like_a_raw_string_is_not_one() {
+        let sources = vec![SourceFile {
+            path: "xtask/src/a.rs".to_string(),
+            content: "fn red() { let r = 1; }\n#[test]\nfn counted() {}\n".to_string(),
+        }];
+        assert_eq!(count_tests_in(&sources), 1);
     }
 
     #[test]
