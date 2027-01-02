@@ -19,6 +19,7 @@ use crate::ndjson::{DecodeError, EncodeError};
 /// which is a different fact from a measured zero, and an all-null `Timing` is how a turn that reported
 /// nothing at all is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Timing {
     pub seconds: Option<u64>,
     pub tokens: Option<u64>,
@@ -189,6 +190,62 @@ mod tests {
             SessionRecord::decode(&stale),
             Err(DecodeError::UnsupportedSchema { line: 1, found: 2 })
         );
+    }
+
+    /// What a frame may leave out and what it may not. A field that always carries an answer is required,
+    /// so a half-written frame is refused instead of read as a turn that never ran. A misspelled key is
+    /// refused where the schema can see it: a required name going missing, and inside `timing`, which is a
+    /// nested value and so can carry serde's own unknown-field check.
+    ///
+    /// The remaining gap is stated rather than papered over. `Frame` flattens the record, and serde cannot
+    /// reject an unknown key of a flattened struct, so a misspelled `unit_id` or `lease` reads as a turn
+    /// with no unit and no claim — a legal answer, invisible to `validate`. The frame's own writer emits
+    /// every key and the golden bytes pin them, so the gap only opens for a hand-written or foreign frame;
+    /// a strict key list belongs with the row that writes the store.
+    #[test]
+    fn a_frame_that_drops_an_answer_is_refused_before_it_is_guessed() {
+        let json = wire(&sample());
+        let no_cost = json.replace(
+            r#","timing":{"seconds":12,"tokens":3400,"credits":null}"#,
+            "",
+        );
+        let err = SessionRecord::decode(&no_cost).expect_err("`timing` is not optional");
+        assert!(
+            err.to_string().contains("missing field `timing`"),
+            "the refusal should name the field: {err}"
+        );
+
+        let mut solo = sample();
+        solo.unit_id = None;
+        let without_unit = json.replace(r#""unit_id":"u-1","#, "");
+        assert_eq!(
+            SessionRecord::decode(&without_unit).expect("an absent unit id is a solo turn"),
+            solo,
+            "absence of an optional answer was read as something other than no answer"
+        );
+
+        for (name, broken) in [
+            (
+                "a record key",
+                json.replace(r#""turn_id""#, r#""turn_idd""#),
+            ),
+            (
+                "a cost arm",
+                json.replace(r#""tokens":3400"#, r#""token":3400"#),
+            ),
+            (
+                "a lease field",
+                json.replace(r#""mode":"single_writer""#, r#""modes":"x""#),
+            ),
+        ] {
+            assert!(
+                matches!(
+                    SessionRecord::decode(&broken),
+                    Err(DecodeError::Malformed { .. })
+                ),
+                "{name} was read as a valid record: {broken}"
+            );
+        }
     }
 
     #[test]
