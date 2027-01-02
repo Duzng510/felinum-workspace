@@ -8,9 +8,9 @@
 | T006 | Clone desktop/ from prototype: Vite + React 19 + TS + Tailwind v4, mock typed via ts-types, law #12 theme pin | DONE | PR #6 |
 | T007 | law #13: handoff is a declared wire type | DONE | PR #7 |
 | T008 | law #10 manifest floors measured from root lockfile | DONE | PR #8 |
-| T009 | Session-record schema declared before first backend; open docs/status.md | DOING | PR #9 |
-| T010 | process-tree + supervisor: group kill, instance/workspace locks, env allowlist, law #1 cfg half, docs/how-it-runs.md | DOING | PR #11 |
-| T011 | ACP client drives one backend + sidecar binary + serve + minimal REPL | TODO |  |
+| T009 | Session-record schema declared before first backend; open docs/status.md | DONE | PR #9 |
+| T010 | process-tree + supervisor: group kill, instance/workspace locks, env allowlist, law #1 cfg half, docs/how-it-runs.md | DONE | PR #11 |
+| T011 | ACP client drives one backend + sidecar binary + serve + minimal REPL | DOING | PR #12 |
 | T012 | Handoff card on REPL + batch approve at plan/DAG level | TODO |  |
 | T013 | Single-writer lease gate + per work-unit cap | TODO |  |
 | T014 | Wire capture + XDG session store (SQLite FTS) + law #7 + ledger writer + wire-corpus (M1) | TODO |  |
