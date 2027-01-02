@@ -9,8 +9,10 @@ and the machine lane** — governance, the gate and CI are in place; the `protoc
 (`SessionRecord`, whose store schema is written down in [docs/status.md](docs/status.md)); `process-tree` and
 `supervisor` decide how a child is started and stopped — its own process group, an environment it was given
 rather than inherited, one sidecar per user and one per workspace, and the sequence is written up in
-[docs/how-it-runs.md](docs/how-it-runs.md); `desktop/` renders the interface against mock data. There is no
-runnable sidecar and no live backend connection yet. The roadmap lives in
+[docs/how-it-runs.md](docs/how-it-runs.md); `runtime` is the sidecar itself — it starts one external agent
+over ACP, folds what that agent reports into the framed events, and answers either a person in a terminal or
+a parent process on stdin; `desktop/` renders the interface against mock data and does not spawn the sidecar
+yet. The roadmap lives in
 [docs/TASKS.md](docs/TASKS.md) and the full spec in [docs/SPEC.md](docs/SPEC.md).
 
 ## Promises
@@ -57,11 +59,21 @@ npm --prefix desktop run dev
 ```
 
 `desktop/` is a mock-data shell — every panel renders from data whose types come from
-`cargo run -p xtask -- ts-types`, and no sidecar process is spawned yet.
+`cargo run -p xtask -- ts-types`, and no sidecar process is spawned yet. To drive an agent from a terminal:
+
+```sh
+cargo build -p runtime --bin felinum-sidecar
+target/debug/felinum-sidecar --help   # the switches this build takes
+```
+
+The sidecar looks the driver up on `PATH`, or runs the one named by `--program`; the `ready` line prints the
+protocol revision the driver actually agreed to, so a mismatch is visible rather than silent. What each
+supported driver really does on this machine is recorded in [docs/external-backends.md](docs/external-backends.md).
 
 ## Configuration
 
-No sidecar runs yet, so there is nothing to configure. Two variables already carry meaning:
+The sidecar takes switches, not a config file: `--backend <name>`, `--program <path>`, `--serve`, and a
+positional workspace directory. Two variables already carry meaning:
 `XDG_STATE_HOME`, falling back to `HOME`, locate the state directory the instance and workspace locks live
 in (`docs/how-it-runs.md`), and no `FELINUM_*` name ever reaches a child process — the environment a child
 starts with is cleared and rebuilt from an allowlist of names. The rest of the env contract arrives with its
