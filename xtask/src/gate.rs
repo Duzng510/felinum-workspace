@@ -836,6 +836,7 @@ mod tests {
                 "law-5-registry-shape",
                 "law-8-panic-ratchet",
                 "law-14-dependency-licences",
+                "law-13-handoff-is-wire-data",
                 "law-12-palette-pin",
             ]
         );

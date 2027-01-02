@@ -50,7 +50,7 @@ open owner decisions.
 | #10 | Manifest floors: `rust-version` matches the single root `Cargo.lock`; a floor below the graph or below a path dependency fails | T008 |
 | #11 | Catalog budget: each `TOOLS_JSON` entry is ≤ 520 serialized bytes (reference number, unmeasured); real headroom stays unmeasured; catalog is never loaded into an external CLI's context | T020 |
 | #12 | Palette pin: every `--color-` token is hashed into `tools/theme_pin.txt` | T006 |
-| #13 | Handoff is a wire type (`HandoffCard` / `TeamPlanDag`), not prompt text | T007 |
+| #13 | Handoff is a wire type (`HandoffCard` / `TeamPlanDag`), not prompt text: frames under `HANDOFF_TREE` must decode and validate through `protocol` itself, and a card payload inside a `PROMPT_SURFACES` file is a finding | T007 |
 | #14 | Dependency licence allowlist: exact SPDX match, parser understands `OR`/`AND`/parentheses; `GPL`/`LGPL`/`AGPL`/`MPL` fail only when no valid `OR` branch remains. Allowed IDs: `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `Unicode-3.0`, `Zlib`, `CC0-1.0`, `Unlicense`; anything else fails | T002 |
 
 Law data names and their first owning rows live in `docs/SPEC.md` §4. Numbers still unmeasured belong in

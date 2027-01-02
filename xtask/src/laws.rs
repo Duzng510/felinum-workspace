@@ -1,6 +1,7 @@
 //! Machine laws of this repository (#1-#14). Only laws whose behaviour exists are enforceable;
 //! the rest arrive with their registry rows.
 
+use crate::handoff;
 use crate::licences;
 use crate::palette;
 use crate::registry;
@@ -103,6 +104,12 @@ pub const LAWS: &[Law] = &[
                 plant: plant_missing_licence,
             },
         ],
+    },
+    Law {
+        name: "law #13 handoff is wire data",
+        owner_row: "T007",
+        check: handoff::check,
+        reds: handoff::REDS,
     },
     Law {
         name: "law #12 palette pin",
