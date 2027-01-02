@@ -1005,6 +1005,67 @@ fn split_list(text: &str) -> Vec<String> {
     out
 }
 
+/// Gate-facing half of the mirror: the committed file against the protocol sources in the snapshot,
+/// with no filesystem read, so a planted snapshot is as checkable as a real repo.
+pub fn mirror_findings(snap: &crate::snapshot::Snapshot) -> Vec<String> {
+    let inputs = protocol_inputs(snap);
+    if inputs.is_empty() {
+        return Vec::new();
+    }
+    let committed = snap
+        .tracked
+        .iter()
+        .find(|file| file.path == OUTPUT_PATH)
+        .map(|file| file.content.as_str());
+    drift(&inputs, committed)
+}
+
+fn protocol_inputs(snap: &crate::snapshot::Snapshot) -> Vec<Input> {
+    snap.sources
+        .iter()
+        .filter(|file| file.path.starts_with("protocol/src/") && file.path.ends_with(".rs"))
+        .map(|file| Input {
+            path: file.path.clone(),
+            text: file.content.clone(),
+        })
+        .collect()
+}
+
+pub const MIRROR_REDS: &[crate::laws::RedCase] = &[
+    crate::laws::RedCase {
+        name: "mirror absent while protocol declares a wire type",
+        plant: plant_mirror_missing,
+    },
+    crate::laws::RedCase {
+        name: "mirror left behind by a renamed wire value",
+        plant: plant_mirror_stale,
+    },
+];
+
+fn plant_probe_type(snap: &mut crate::snapshot::Snapshot) {
+    snap.sources.push(crate::snapshot::SourceFile {
+        path: "protocol/src/probe.rs".to_string(),
+        content: "use serde::Serialize;\n\n#[derive(Serialize)]\n#[serde(rename_all = \
+                  \"snake_case\")]\npub struct Probe {\n    pub label: Label,\n}\n\n\
+                  #[derive(Serialize)]\npub enum Label {\n    Held,\n    Released,\n}\n"
+            .to_string(),
+    });
+}
+
+fn plant_mirror_missing(snap: &mut crate::snapshot::Snapshot) {
+    plant_probe_type(snap);
+}
+
+fn plant_mirror_stale(snap: &mut crate::snapshot::Snapshot) {
+    plant_probe_type(snap);
+    snap.tracked.push(crate::snapshot::SourceFile {
+        path: OUTPUT_PATH.to_string(),
+        content: "export type Probe = {\n  label: Label;\n};\n\nexport type Label = \
+                  \"held\" | \"withdrawn\";\n"
+            .to_string(),
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

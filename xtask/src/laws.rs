@@ -2,6 +2,7 @@
 //! the rest arrive with their registry rows.
 
 use crate::licences;
+use crate::palette;
 use crate::registry;
 use crate::snapshot::{Dependency, Snapshot};
 
@@ -100,6 +101,25 @@ pub const LAWS: &[Law] = &[
             RedCase {
                 name: "missing licence",
                 plant: plant_missing_licence,
+            },
+        ],
+    },
+    Law {
+        name: "law #12 palette pin",
+        owner_row: "T006",
+        check: palette::check,
+        reds: &[
+            RedCase {
+                name: "token declared without a pin entry",
+                plant: palette::plant_unpinned_token,
+            },
+            RedCase {
+                name: "pinned token re-tinted in the stylesheet",
+                plant: palette::plant_retinted_token,
+            },
+            RedCase {
+                name: "pinned token no longer declared",
+                plant: palette::plant_dropped_token,
             },
         ],
     },
