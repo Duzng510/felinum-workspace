@@ -5,9 +5,10 @@
 
 A Rust monorepo (sidecar + workspace crates) with a Tauri 2 + React 19 desktop app. Status: **wire and shell**
 — governance, the gate and CI are in place; the `protocol` crate holds the NDJSON wire (events, framing,
-golden-byte fixtures, handoff objects); `desktop/` renders the interface against mock data. There is no
-runnable sidecar and no live backend connection yet. The roadmap lives in [docs/TASKS.md](docs/TASKS.md) and
-the full spec in [docs/SPEC.md](docs/SPEC.md).
+golden-byte fixtures, handoff objects) and declares what one run block leaves behind (`SessionRecord`, whose
+store schema is written down in [docs/status.md](docs/status.md)); `desktop/` renders the interface against
+mock data. There is no runnable sidecar and no live backend connection yet. The roadmap lives in
+[docs/TASKS.md](docs/TASKS.md) and the full spec in [docs/SPEC.md](docs/SPEC.md).
 
 ## Promises
 

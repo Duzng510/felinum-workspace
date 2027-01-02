@@ -264,6 +264,6 @@ a green lie.
 ## 8. Measured today, for reference
 
 Taken 2027-01-02 on this machine (`rustc 1.101.0`): gate `GATE: PASS (29 pass, 0 skip)`, 155 declared
-tests, 65 tracked files, 15 locked dependencies, `protocol` on its own with `serde` + `serde_json` as
+tests, 67 tracked files, 15 locked dependencies, `protocol` on its own with `serde` + `serde_json` as
 its only dependencies, `desktop` production build at 326.1 KiB for its largest asset. These are the
 numbers a later row has to move, not targets — none of them is a threshold anything enforces.
